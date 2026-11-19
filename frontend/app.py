@@ -1514,9 +1514,21 @@ def page_conversations() -> None:
                 else:
                     theme.error_note(response.get("error", "The conversation could not be summarised."))
 
+    history_key = f"_conversation_history_{lead_id}"
+    history_stamp = f"_conversation_history_at_{lead_id}"
+    if history_key not in st.session_state or not _fresh(history_stamp, 20):
+        ok, rows = api_get(f"/leads/{lead_id}/conversations", timeout=10)
+        st.session_state[history_key] = rows if ok and isinstance(rows, list) else []
+        st.session_state[history_stamp] = time.time()
+    history = st.session_state.get(history_key) or []
+
     with right:
         theme.section("Latest summary", "Stored against the prospect")
+        # Prefer the summary generated in this session, then fall back to the
+        # newest stored one so a reload still shows the real AI output.
         summary = st.session_state.conversations_cache.get(lead_id)
+        if not summary and history:
+            summary = history[0]
         if not summary:
             theme.empty_state(
                 "No summary yet",
@@ -1527,6 +1539,12 @@ def page_conversations() -> None:
                 theme.card("Summary", para(summary.get("summary") or "-")),
                 unsafe_allow_html=True,
             )
+            key_points = summary.get("key_points") or []
+            if key_points:
+                st.markdown(
+                    theme.card("Key points", bullet_list(key_points)),
+                    unsafe_allow_html=True,
+                )
             action_items = summary.get("action_items") or []
             if action_items:
                 rows = []
@@ -1552,33 +1570,28 @@ def page_conversations() -> None:
                     unsafe_allow_html=True,
                 )
 
-    history_key = f"_conversation_history_{lead_id}"
-    history_stamp = f"_conversation_history_at_{lead_id}"
-    if history_key not in st.session_state or not _fresh(history_stamp, 20):
-        ok, rows = api_get(f"/leads/{lead_id}/conversations", timeout=10)
-        st.session_state[history_key] = rows if ok and isinstance(rows, list) else []
-        st.session_state[history_stamp] = time.time()
-    history = st.session_state.get(history_key) or []
-
     st.write("")
-    theme.section(
-        "CRM sync status",
-        "Simulated transport: no Salesforce or HubSpot request is made (SRS D-06)",
-    )
     status_key, status_stamp = "_crm_status", "_crm_status_at"
     if status_key not in st.session_state or not _fresh(status_stamp, 20):
         ok_status, status = api_get("/crm/status", timeout=8)
         st.session_state[status_key] = status if ok_status and isinstance(status, dict) else {}
         st.session_state[status_stamp] = time.time()
     crm_status = st.session_state.get(status_key) or {}
+    live_crm = bool(crm_status.get("live_transport_available"))
+    theme.section(
+        "CRM sync status",
+        "Live transport enabled: records are sent to Salesforce or HubSpot."
+        if live_crm
+        else "Simulated transport: no Salesforce or HubSpot request is made (SRS D-06)",
+    )
     if crm_status:
         failure_rate = crm_status.get("failure_rate", 0) or 0
         cards = [
             theme.kpi(
                 "Connectivity",
                 str(crm_status.get("connectivity") or "unknown").capitalize(),
-                "Live transport unavailable",
-                "warning",
+                "Live transport available" if live_crm else "Live transport unavailable",
+                "success" if live_crm else "warning",
             ),
             theme.kpi("Syncs (24h)", crm_status.get("recent_syncs", 0), "Recorded attempts"),
             theme.kpi(
@@ -1594,7 +1607,8 @@ def page_conversations() -> None:
             st.caption(
                 "Providers: "
                 + " · ".join(
-                    f"{str(name).title()}: {state}" for name, state in providers.items()
+                    f"{str(name).title()}: {state.replace('_', ' ')}"
+                    for name, state in providers.items()
                 )
             )
         if crm_status.get("note"):
@@ -1620,44 +1634,56 @@ def page_conversations() -> None:
                 list(operation_labels),
                 format_func=lambda value: operation_labels[value],
             )
-            simulate = st.form_submit_button(
-                "Run simulated sync",
+            provider_live = (crm_status.get("providers") or {}).get(provider) == "live"
+            run_sync = st.form_submit_button(
+                "Run live sync" if provider_live else "Run simulated sync",
                 type="primary",
                 icon=":material/sync:",
                 width="stretch",
             )
-        if simulate:
-            with st.spinner("Recording the simulated CRM sync..."):
+        if run_sync:
+            with st.spinner(
+                "Sending the record to the CRM..."
+                if provider_live
+                else "Recording the simulated CRM sync..."
+            ):
                 ok, result = api_post(
                     "/crm/sync",
                     json_data={
                         "provider": provider,
                         "operation": operation,
                         "lead_ids": [lead_id],
-                        "simulate": True,
+                        "simulate": not provider_live,
                     },
-                    timeout=30,
+                    timeout=60 if provider_live else 30,
                 )
             if ok:
                 st.session_state["_crm_sync_result"] = result
                 st.session_state.pop(status_key, None)
                 st.session_state.pop(f"_crm_logs_{lead_id}", None)
-                st.toast("Simulated CRM sync recorded.")
+                st.toast(
+                    "CRM sync complete." if provider_live else "Simulated CRM sync recorded."
+                )
                 st.rerun()
             else:
-                theme.error_note(result.get("error", "The CRM sync could not be simulated."))
+                theme.error_note(result.get("error", "The CRM sync could not be completed."))
         sync_result = st.session_state.get("_crm_sync_result")
         if sync_result:
             record = (sync_result.get("records") or [{}])[0]
+            simulated = sync_result.get("simulated")
+            if simulated is None:
+                simulated = sync_result.get("mode") == "simulated"
+            record_id = record.get("external_record_id")
             st.markdown(
                 theme.card(
-                    "Last simulated sync",
+                    "Last simulated sync" if simulated else "Last live sync",
                     para(sync_result.get("note") or ""),
                     "accent",
                     footer=(
                         f"Provider: {sync_result.get('provider')} · "
                         f"Operation: {sync_result.get('operation')} · "
                         f"Status: {record.get('status', sync_result.get('status'))}"
+                        + (f" · Record: {esc(str(record_id))}" if record_id else "")
                     ),
                 ),
                 unsafe_allow_html=True,
@@ -1693,7 +1719,7 @@ def page_conversations() -> None:
                 )
             supported = mapping.get("supported_operations") or []
             if supported:
-                st.caption("Simulated operations: " + ", ".join(supported))
+                st.caption("Supported operations: " + ", ".join(supported))
         else:
             theme.empty_state(
                 "Field map unavailable",
@@ -1746,7 +1772,7 @@ def page_conversations() -> None:
     if not feed:
         theme.empty_state(
             "No recent activity",
-            "Summarise a conversation or run a simulated CRM sync to populate this feed.",
+            "Summarise a conversation or run a CRM sync to populate this feed.",
         )
     else:
         for item in feed[:10]:

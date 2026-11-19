@@ -27,8 +27,10 @@ administrator must confirm custom fields before a production rollout.
 from __future__ import annotations
 
 import json
+import re
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
@@ -138,6 +140,60 @@ def _present(values: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _first_int(value: Any) -> int | None:
+    """Parse a head-count from free text such as ``"51-200"`` or ``"1,000+"``.
+
+    Salesforce stores ``NumberOfEmployees`` as an integer, but the canonical
+    lead keeps the band the prospect selected.  The first number in the band is
+    used as a conservative representative; a value without digits is dropped.
+    """
+    if value is None or value == "":
+        return None
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return int(value)
+    match = re.search(r"\d+", str(value).replace(",", ""))
+    return int(match.group()) if match else None
+
+
+def _to_amount(value: Any) -> float | None:
+    """Parse a currency-ish string into a number (``"$1.2M"`` -> ``1200000``)."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    text = str(value).strip().lower().replace(",", "").replace("$", "")
+    match = re.search(r"(\d+(?:\.\d+)?)\s*([kmb])?", text)
+    if not match:
+        return None
+    number = float(match.group(1))
+    multiplier = {"k": 1_000, "m": 1_000_000, "b": 1_000_000_000}.get(
+        match.group(2) or "", 1
+    )
+    return number * multiplier
+
+
+#: Salesforce User IDs are 15/18 characters and start with ``005``.
+_SALESFORCE_OWNER_ID = re.compile(r"^005[a-zA-Z0-9]{12,15}$")
+#: HubSpot owner IDs are numeric and much longer than the app's internal IDs.
+_HUBSPOT_OWNER_ID = re.compile(r"^\d{5,}$")
+
+
+def _salesforce_owner(value: Any) -> str | None:
+    """Return a real Salesforce User ID, never the app's internal owner ID."""
+    text = str(value or "").strip()
+    return text if _SALESFORCE_OWNER_ID.match(text) else None
+
+
+def _hubspot_owner(value: Any) -> str | None:
+    """Return a real HubSpot owner ID, never the app's internal owner ID."""
+    text = str(value or "").strip()
+    return text if _HUBSPOT_OWNER_ID.match(text) else None
+
+
 def salesforce_record(record_type: str, payload: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     """Map a provider-neutral record onto a Salesforce object and field set."""
     company = str(payload.get("company_name") or "").strip()
@@ -161,10 +217,10 @@ def salesforce_record(record_type: str, payload: dict[str, Any]) -> tuple[str, d
                 "Phone": payload.get("phone"),
                 "Website": payload.get("website"),
                 "Industry": payload.get("industry"),
-                "NumberOfEmployees": payload.get("company_size"),
-                "AnnualRevenue": payload.get("annual_revenue"),
+                "NumberOfEmployees": _first_int(payload.get("company_size")),
+                "AnnualRevenue": _to_amount(payload.get("annual_revenue")),
                 "Status": _SALESFORCE_LEAD_STATUS.get(stage, "Open - Not Contacted"),
-                "OwnerId": payload.get("owner_id"),
+                "OwnerId": _salesforce_owner(payload.get("owner_id")),
             }
         )
         return _SALESFORCE_OBJECT["contact"], fields
@@ -201,7 +257,7 @@ def salesforce_record(record_type: str, payload: dict[str, Any]) -> tuple[str, d
             {
                 "Name": company,
                 "StageName": _SALESFORCE_OPPORTUNITY_STAGE.get(stage, "Prospecting"),
-                "Amount": payload.get("annual_revenue"),
+                "Amount": _to_amount(payload.get("annual_revenue")),
                 "CloseDate": (date.today() + timedelta(days=30)).isoformat(),
                 "LeadSource": "SalesGenie AI",
             }
@@ -235,10 +291,11 @@ def hubspot_record(record_type: str, payload: dict[str, Any]) -> tuple[str, dict
                 "phone": payload.get("phone"),
                 "website": payload.get("website"),
                 "industry": payload.get("industry"),
-                "numberofemployees": payload.get("company_size"),
-                "annualrevenue": payload.get("annual_revenue"),
+                # ``numberofemployees`` is a company property in HubSpot, not a
+                # contact property, so it is deliberately not sent here.
+                "annualrevenue": _to_amount(payload.get("annual_revenue")),
                 "lifecyclestage": _HUBSPOT_LIFECYCLE.get(stage, "lead"),
-                "hubspot_owner_id": payload.get("owner_id"),
+                "hubspot_owner_id": _hubspot_owner(payload.get("owner_id")),
             }
         )
         return _HUBSPOT_OBJECT["contact"], properties
@@ -274,7 +331,7 @@ def hubspot_record(record_type: str, payload: dict[str, Any]) -> tuple[str, dict
             {
                 "dealname": company,
                 "dealstage": _HUBSPOT_DEAL_STAGE.get(stage, "appointmentscheduled"),
-                "amount": payload.get("annual_revenue"),
+                "amount": _to_amount(payload.get("annual_revenue")),
                 "closedate": (date.today() + timedelta(days=30)).isoformat(),
             }
         )
@@ -349,19 +406,79 @@ class SalesforceTransport:
         base = self.instance_url.rstrip("/")
         return f"{base}/services/data/v{self.api_version}/sobjects/{sobject}/"
 
+    def _headers(self) -> dict[str, str]:
+        return {
+            "Authorization": f"Bearer {self.access_token}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        }
+
+    def _query_id(self, soql: str) -> str | None:
+        """Run a SOQL query and return the first record id, or ``None``."""
+        base = self.instance_url.rstrip("/")
+        url = (
+            f"{base}/services/data/v{self.api_version}/query/"
+            f"?q={urllib.parse.quote(soql)}"
+        )
+        _, body = http_json(
+            "GET", url, headers=self._headers(), body=None, timeout=self.timeout_seconds
+        )
+        records = body.get("records") or []
+        if not records:
+            return None
+        return str(records[0].get("Id") or "") or None
+
+    @staticmethod
+    def _soql_literal(value: Any) -> str:
+        return str(value or "").replace("\\", "\\\\").replace("'", "\\'")
+
+    def _existing_lead_id(self, fields: dict[str, Any]) -> str | None:
+        """Find a Lead already holding this prospect, so a sync updates it.
+
+        Salesforce's standard duplicate rule rejects a second Lead with the same
+        address, so a repeat sync must become an update instead of a create.
+        """
+        email = str(fields.get("Email") or "").strip()
+        if not email:
+            return None
+        return self._query_id(
+            f"SELECT Id FROM Lead WHERE Email = '{self._soql_literal(email)}' LIMIT 1"
+        )
+
+    def _fuzzy_lead_id(self, fields: dict[str, Any]) -> str | None:
+        """Fallback lookup when the duplicate rule matched on name and company."""
+        last_name = str(fields.get("LastName") or "").strip()
+        company = str(fields.get("Company") or "").strip()
+        if not (last_name and company):
+            return None
+        return self._query_id(
+            "SELECT Id FROM Lead WHERE LastName = "
+            f"'{self._soql_literal(last_name)}' AND Company = "
+            f"'{self._soql_literal(company)}' LIMIT 1"
+        )
+
     def send(self, record_type: str, payload: dict[str, Any]) -> dict[str, Any]:
         sobject, fields = salesforce_record(record_type, payload)
-        status, body = http_json(
-            "POST",
-            self._url(sobject),
-            headers={
-                "Authorization": f"Bearer {self.access_token}",
-                "Content-Type": "application/json",
-                "Accept": "application/json",
-            },
-            body=fields,
-            timeout=self.timeout_seconds,
-        )
+        existing_id = self._existing_lead_id(fields) if sobject == "Lead" else None
+        if existing_id:
+            return self._update(sobject, existing_id, fields)
+        try:
+            status, body = http_json(
+                "POST",
+                self._url(sobject),
+                headers=self._headers(),
+                body=fields,
+                timeout=self.timeout_seconds,
+            )
+        except CRMTransportError as exc:
+            # A duplicate-rule rejection is recoverable: locate the matching
+            # record and update it rather than leaving the prospect unsynced.
+            if exc.status_code != 400 or "duplicate" not in str(exc).lower():
+                raise
+            fallback_id = self._fuzzy_lead_id(fields)
+            if not fallback_id:
+                raise
+            return self._update(sobject, fallback_id, fields)
         if body.get("success") is False:
             raise CRMTransportError(
                 f"Salesforce rejected the record: {_safe_detail(json.dumps(body.get('errors')))}",
@@ -377,7 +494,26 @@ class SalesforceTransport:
                 status_code=status,
                 retryable=False,
             )
-        return {"external_record_id": record_id, "http_status": status}
+        return {"external_record_id": record_id, "http_status": status, "updated": False}
+
+    def _update(
+        self, sobject: str, record_id: str, fields: dict[str, Any]
+    ) -> dict[str, Any]:
+        status, body = http_json(
+            "PATCH",
+            f"{self._url(sobject)}{record_id}",
+            headers=self._headers(),
+            body=fields,
+            timeout=self.timeout_seconds,
+        )
+        if body.get("success") is False:
+            raise CRMTransportError(
+                f"Salesforce rejected the update: {_safe_detail(json.dumps(body.get('errors')))}",
+                provider=self.provider,
+                status_code=status,
+                retryable=False,
+            )
+        return {"external_record_id": record_id, "http_status": status, "updated": True}
 
 
 @dataclass
@@ -393,16 +529,48 @@ class HubSpotTransport:
         base = self.base_url.rstrip("/")
         return f"{base}/crm/v3/objects/{object_type}"
 
+    def _headers(self) -> dict[str, str]:
+        return {
+            "Authorization": f"Bearer {self.access_token}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        }
+
     def send(self, record_type: str, payload: dict[str, Any]) -> dict[str, Any]:
         object_type, properties = hubspot_record(record_type, payload)
+        email = str(properties.get("email") or "").strip()
+        if object_type == "contacts" and email:
+            # Upsert by email so a repeat sync updates the same contact instead
+            # of creating a second one for the same prospect.
+            status, body = http_json(
+                "POST",
+                f"{self._url(object_type)}/batch/upsert",
+                headers=self._headers(),
+                body={
+                    "inputs": [
+                        {
+                            "idProperty": "email",
+                            "id": email,
+                            "properties": properties,
+                        }
+                    ]
+                },
+                timeout=self.timeout_seconds,
+            )
+            results = body.get("results") or []
+            record_id = str(results[0].get("id") or "") if results else ""
+            if not record_id:
+                raise CRMTransportError(
+                    "HubSpot accepted the upsert but returned no object id.",
+                    provider=self.provider,
+                    status_code=status,
+                    retryable=False,
+                )
+            return {"external_record_id": record_id, "http_status": status, "updated": True}
         status, body = http_json(
             "POST",
             self._url(object_type),
-            headers={
-                "Authorization": f"Bearer {self.access_token}",
-                "Content-Type": "application/json",
-                "Accept": "application/json",
-            },
+            headers=self._headers(),
             body={"properties": properties},
             timeout=self.timeout_seconds,
         )
@@ -414,7 +582,7 @@ class HubSpotTransport:
                 status_code=status,
                 retryable=False,
             )
-        return {"external_record_id": record_id, "http_status": status}
+        return {"external_record_id": record_id, "http_status": status, "updated": False}
 
 
 # ---------------------------------------------------------------------------

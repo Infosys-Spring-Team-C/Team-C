@@ -18,6 +18,13 @@ os.environ["DATABASE_URL"] = f"sqlite:///{(_TEST_DIR / 'test.db').as_posix()}"
 os.environ["SALES_GENIE_AI_BACKEND"] = "heuristic"
 os.environ["SALES_GENIE_LLM_PROVIDER"] = "mock"
 os.environ["SALES_GENIE_ENV"] = "test"
+# A developer's local ``.env`` may hold real CRM credentials and may switch the
+# live transport on.  Tests must never reach a real Salesforce/HubSpot org, so
+# pin the safe defaults here (``load_dotenv`` never overrides a set variable).
+os.environ["CRM_LIVE_ENABLED"] = "false"
+os.environ["SALESFORCE_INSTANCE_URL"] = ""
+os.environ["SALESFORCE_ACCESS_TOKEN"] = ""
+os.environ["HUBSPOT_ACCESS_TOKEN"] = ""
 
 from fastapi.testclient import TestClient  # noqa: E402
 

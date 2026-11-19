@@ -82,9 +82,346 @@ def _contains(value: str, words: tuple[str, ...]) -> bool:
     return any(word in lowered for word in words)
 
 
-def _sentences(text: str) -> list[str]:
-    parts = re.split(r"(?<=[.!?])\s+|\n+", text or "")
-    return [part.strip() for part in parts if len(part.strip()) > 10]
+# -- transcript parsing ------------------------------------------------
+#
+# Transcripts arrive in many shapes: plain prose, one sentence per line, or
+# meeting exports such as ``• [01:05] Maya: I'll ping the backend lead.``.
+# Everything below reduces those shapes to ``(speaker, sentence)`` pairs so the
+# summary is built from clean sentences rather than from presentation markup.
+
+_BULLET_RE = re.compile(
+    r"^\s*(?:[\u2022\u00b7\u2023\u25aa\u25e6*+\-]\s*|\d{1,2}[.)]\s+)"
+)
+_LEADING_TS_RE = re.compile(r"^\s*[\[(]?\d{1,2}:\d{2}(?::\d{2})?[\])]?\s*[-\u2013\u2014:]?\s*")
+_BRACKET_TS_RE = re.compile(r"[\[(]\s*\d{1,2}:\d{2}(?::\d{2})?\s*[\])]")
+_SPEAKER_RE = re.compile(
+    r"^([A-Z][A-Za-z'\u2019\-]*(?:\s+[A-Z][A-Za-z'\u2019\-]*){0,2})\s*:\s*"
+)
+
+#: Colon-prefixed labels that are structure, not a person speaking.
+_NON_SPEAKER_LABELS = frozenset(
+    {
+        "note", "notes", "action", "actions", "action item", "action items",
+        "decision", "decisions", "summary", "next step", "next steps", "agenda",
+        "attendee", "attendees", "participant", "participants", "date",
+        "subject", "owner", "due", "risk", "risks", "question", "questions",
+        "blocker", "blockers", "update", "updates", "outcome", "outcomes",
+        "follow up", "follow-up", "topic", "topics", "context", "background",
+    }
+)
+
+_STOPWORDS = frozenset(
+    """
+    a an the and or but if then than so to of in on at for from by with without
+    into over under about as is are was were be been being am do does did doing
+    have has had having i you he she it we they me him her us them my your his
+    its our their this that these those there here what which who whom whose
+    when where why how not no yes just very really quite also too can could
+    would should may might must will shall hi hello hey thanks thank everyone
+    guys all team okay ok great good well right let let's lets
+    """.split()
+)
+
+_TOPIC_WORDS = frozenset(
+    {
+        "onboarding", "design", "api", "endpoint", "backend", "frontend",
+        "build", "test", "staging", "sprint", "review", "release", "launch",
+        "pricing", "proposal", "budget", "timeline", "contract", "pilot",
+        "integration", "security", "compliance", "data", "reporting",
+        "workflow", "requirement", "blocker", "risk", "decision", "customer",
+        "product", "feature", "demo", "training", "migration", "support",
+        "renewal", "payment", "invoice", "account", "screen", "profile",
+        "setup", "step", "team", "lead",
+    }
+)
+
+_PROGRESS_WORDS = frozenset(
+    {
+        "upload", "updat", "simplifi", "start", "complet", "finish", "chang",
+        "mov", "reduc", "increas", "build", "fix", "migrat", "deliver",
+        "ship", "review", "approv", "confirm", "resolv", "test", "deploy",
+        "add", "creat", "sent", "share", "schedul",
+    }
+)
+
+#: Verbs that turn ``will <verb>`` into a commitment.  A bare ``will`` is too
+#: broad (``the weather will be nice``) and would invent action items.
+_ACTION_VERBS = (
+    "send|share|schedule|provide|confirm|review|prepare|update|create|push|"
+    "ping|call|email|follow|check|deliver|draft|book|set|run|test|build|"
+    "finish|complete|start|move|add|fix|submit|upload|revert|circulate|"
+    "introduce|connect|sync|deploy|reconvene|reach|contact|respond|reply|"
+    "present|demo|arrange|organise|organize|escalate|document|write|put|"
+    "get|make|take|bring|gather|collect|align|finalise|finalize|validate|"
+    "verify|sign|approve|cancel|reschedule"
+)
+
+_ACTION_RE = re.compile(
+    r"\b(?:i'll|i will|we'll|we will|let's|let us|going to|gonna|plan to|"
+    r"need to|needs to|have to|has to|agreed to)\b"
+    rf"|\bwill\s+(?:{_ACTION_VERBS})\b",
+    re.I,
+)
+
+_DECISION_RE = re.compile(
+    r"\b(?:decided|agreed|approved|confirmed|settled|concluded|let's|let us|"
+    r"we'll|we will)\b",
+    re.I,
+)
+
+_REQUIREMENT_RE = re.compile(
+    r"\b(?:need|needs|require|requires|blocker|blocked|waiting on|depends on)\b",
+    re.I,
+)
+
+_GREETING_RE = re.compile(
+    r"^(?:hi|hello|hey|good\s+(?:morning|afternoon|evening)|thanks|thank\s+you|"
+    r"cheers|great|okay|ok|sounds\s+good|looks\s+good|looks\s+clean|none\s+yet|"
+    r"no\s+problem|sure|got\s+it|perfect|awesome|nice|cool|agreed)\b",
+    re.I,
+)
+
+_PROCEDURAL_RE = re.compile(
+    r"^(?:let'?s|let\s+us)\s+(?:do\s+a\s+quick|do\s+a|get\s+started|begin|start|"
+    r"wrap\s+up|dive\s+in|kick\s+off|go\s+around|take\s+a)",
+    re.I,
+)
+
+_LEADING_FILLER_RE = re.compile(
+    r"^(?:okay|ok|so|well|great|right|alright|now|and|but|then)[,;:]?\s+", re.I
+)
+
+_FIRST_PERSON_RE = re.compile(r"^(?:i'll|i\s+will)\s+", re.I)
+_TEAM_RE = re.compile(r"^(?:we'll|we\s+will|let'?s|let\s+us|we\s+agreed\s+to)\s+", re.I)
+_NAMED_COMMIT_RE = re.compile(
+    r"^([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\s+"
+    r"(?:will|is\s+going\s+to|plans\s+to|needs\s+to|has\s+to|agreed\s+to)\b"
+)
+
+_WEEKDAY_RE = r"(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day"
+_MONTH_RE = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*"
+_TIME_OF_DAY_RE = r"(?:morning|afternoon|evening)"
+
+_DUE_RE = re.compile(
+    rf"\b(?:by|before|on|until|due)\s+("
+    rf"(?:(?:next|this|coming)\s+)?{_WEEKDAY_RE}(?:\s+{_TIME_OF_DAY_RE})?"
+    rf"|(?:next|this)\s+week"
+    rf"|today|tomorrow|tonight"
+    rf"|{_MONTH_RE}\s+\d{{1,2}}(?:,?\s+\d{{4}})?"
+    rf"|\d{{4}}-\d{{2}}-\d{{2}}"
+    rf")",
+    re.I,
+)
+
+_DUE_ANY_RE = re.compile(
+    rf"\b(today|tomorrow|tonight|this\s+(?:{_TIME_OF_DAY_RE}|week)|next\s+week"
+    rf"|(?:(?:next|this|coming)\s+)?{_WEEKDAY_RE}(?:\s+{_TIME_OF_DAY_RE})?"
+    rf"|{_MONTH_RE}\s+\d{{1,2}}(?:,?\s+\d{{4}})?"
+    rf"|\d{{4}}-\d{{2}}-\d{{2}})\b",
+    re.I,
+)
+
+
+def _stem(word: str) -> str:
+    """Crude, deterministic stem used only for cue matching."""
+    word = word.lower().strip("'\u2019")
+    for suffix in ("ing", "ed", "es", "s"):
+        if len(word) > len(suffix) + 3 and word.endswith(suffix):
+            return word[: -len(suffix)]
+    return word
+
+
+def analysable_word_count(text: str) -> int:
+    """Count content words, ignoring greetings, filler and stopwords.
+
+    The router uses this to reject a submission that cannot produce a summary
+    instead of storing a placeholder row.
+    """
+    return sum(
+        1
+        for word in re.findall(r"[A-Za-z][A-Za-z'\u2019\-]*", text or "")
+        if word.lower().strip("'\u2019") not in _STOPWORDS
+    )
+
+
+def _split_sentences(text: str) -> list[str]:
+    parts = re.split(r"(?<=[.!?])\s+", text or "")
+    return [part.strip() for part in parts if part.strip()]
+
+
+def _parse_transcript(text: str) -> list[tuple[str | None, str]]:
+    """Return ``(speaker, sentence)`` pairs with markup removed.
+
+    Bullets, ``[mm:ss]`` timestamps and ``Speaker:`` labels are presentation
+    detail; they are stripped before any sentence is scored or quoted.
+    """
+    utterances: list[tuple[str | None, str]] = []
+    for raw in (text or "").splitlines():
+        line = _BULLET_RE.sub("", raw.strip()).strip()
+        if not line:
+            continue
+        line = _BRACKET_TS_RE.sub(" ", line).strip()
+        line = _LEADING_TS_RE.sub("", line).strip()
+
+        speaker: str | None = None
+        match = _SPEAKER_RE.match(line)
+        if match:
+            candidate = match.group(1).strip().rstrip(".")
+            if candidate.lower() not in _NON_SPEAKER_LABELS:
+                speaker = candidate
+                line = line[match.end():].strip()
+
+        if not line:
+            continue
+        for sentence in _split_sentences(line):
+            utterances.append((speaker, sentence))
+    return utterances
+
+
+def _is_noise(sentence: str) -> bool:
+    """True for greetings, acknowledgements and meeting housekeeping."""
+    stripped = sentence.strip().strip("\"'\u201c\u201d\u2018\u2019")
+    if not stripped:
+        return True
+    words = re.findall(r"[A-Za-z0-9']+", stripped)
+    if len(words) < 4:
+        return True
+    if _PROCEDURAL_RE.match(stripped):
+        return True
+    if _GREETING_RE.match(stripped) and len(words) < 12:
+        return True
+    return False
+
+
+def _sentence_score(sentence: str) -> int:
+    words = re.findall(r"[A-Za-z0-9']+", sentence)
+    stems = {_stem(word) for word in words}
+    score = 1 + min(len(words) // 8, 3)
+    score += min(len(stems & _TOPIC_WORDS), 3)
+    score += min(len(stems & _PROGRESS_WORDS), 2)
+    if _REQUIREMENT_RE.search(sentence):
+        score += 1
+    if _ACTION_RE.search(sentence):
+        score += 2
+    if _DUE_ANY_RE.search(sentence):
+        score += 1
+    if _PROCEDURAL_RE.match(sentence.strip()):
+        score -= 2
+    return score
+
+
+def _clean_action(sentence: str) -> str:
+    text = sentence.strip().strip("\"'\u201c\u201d")
+    while True:
+        cleaned = _LEADING_FILLER_RE.sub("", text).strip()
+        if cleaned == text:
+            break
+        text = cleaned
+    for pattern in (_FIRST_PERSON_RE, _TEAM_RE, _NAMED_COMMIT_RE):
+        text = pattern.sub("", text, count=1)
+    text = re.sub(r"\band\s+to\s+", "and ", text).strip()
+    if text:
+        text = text[:1].upper() + text[1:]
+    return text
+
+
+def _action_owner(sentence: str, speaker: str | None) -> str | None:
+    named = _NAMED_COMMIT_RE.match(sentence.strip())
+    if named:
+        return named.group(1)
+    lowered = sentence.lower()
+    if re.search(r"\b(?:i'll|i\s+will|i'm\s+going\s+to|i\s+am\s+going\s+to|"
+                 r"i\s+need\s+to)\b", lowered):
+        return speaker
+    if re.search(r"\b(?:we'll|we\s+will|let'?s|let\s+us|we\s+need\s+to|"
+                 r"we\s+have\s+to|we\s+agreed)\b", lowered):
+        return "Team"
+    return speaker
+
+
+def _normalise_due(value: str) -> str:
+    return re.sub(r"\s+", " ", value).strip().rstrip(".,;")
+
+
+def _extract_due(sentence: str) -> str | None:
+    match = _DUE_RE.search(sentence)
+    if match:
+        return _normalise_due(match.group(1))
+    match = _DUE_ANY_RE.search(sentence)
+    return _normalise_due(match.group(1)) if match else None
+
+
+def _extract_actions(
+    utterances: list[tuple[str | None, str]]
+) -> list[ActionItem]:
+    actions: list[ActionItem] = []
+    seen: set[str] = set()
+    for speaker, sentence in utterances:
+        if _PROCEDURAL_RE.match(sentence.strip()) or sentence.strip().endswith("?"):
+            continue
+        if not _ACTION_RE.search(sentence):
+            continue
+        text = _clean_action(sentence)
+        key = text.lower()
+        if not text or key in seen:
+            continue
+        seen.add(key)
+        owner = _action_owner(sentence, speaker)
+        due = _extract_due(sentence)
+        confidence = "high" if owner and due else "medium" if owner or due else "low"
+        actions.append(
+            ActionItem(
+                action=text,
+                owner=owner,
+                due_date=due,
+                evidence=sentence,
+                confidence=confidence,
+            )
+        )
+    return actions
+
+
+def _clean_decision(sentence: str) -> str:
+    text = sentence.strip().strip("\"'\u201c\u201d")
+    while True:
+        cleaned = _LEADING_FILLER_RE.sub("", text).strip()
+        if cleaned == text:
+            break
+        text = cleaned
+    text = re.sub(r"^(?:let'?s|let\s+us)\s+", "", text, flags=re.I).strip()
+    if text:
+        text = text[:1].upper() + text[1:]
+    return text
+
+
+def _extract_decisions(
+    utterances: list[tuple[str | None, str]]
+) -> list[str]:
+    decisions: list[str] = []
+    seen: set[str] = set()
+    for _, sentence in utterances:
+        if _is_noise(sentence) or sentence.strip().endswith("?"):
+            continue
+        if not _DECISION_RE.search(sentence):
+            continue
+        text = _clean_decision(sentence)
+        key = text.lower()
+        if not text or key in seen:
+            continue
+        seen.add(key)
+        decisions.append(text)
+    return decisions
+
+
+def _join_sentences(sentences: list[str], limit: int = 600) -> str:
+    parts: list[str] = []
+    total = 0
+    for sentence in sentences:
+        if parts and total + len(sentence) + 1 > limit:
+            break
+        parts.append(sentence)
+        total += len(sentence) + 1
+    return " ".join(parts)
 
 
 class HeuristicEngine:
@@ -396,29 +733,18 @@ class HeuristicEngine:
     ) -> tuple[ConversationSummary, ExecutionInfo]:
         started = time.perf_counter()
         combined = "\n".join(part for part in (transcript.strip(), notes.strip()) if part)
-        sentences = _sentences(combined)
+        utterances = _parse_transcript(combined)
+        sentences = [
+            sentence
+            for _, sentence in utterances
+            if not _is_noise(sentence) and not _PROCEDURAL_RE.match(sentence.strip())
+        ]
 
         def matching(words: tuple[str, ...], limit: int = 5) -> list[str]:
             return [s for s in sentences if _contains(s, words)][:limit]
 
-        actions: list[ActionItem] = []
-        for sentence in matching(
-            ("will send", "will share", "will schedule", "will provide", "action item", "follow up")
-        ):
-            owner_match = re.match(r"([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\s+(?:will|to)\b", sentence)
-            date_match = re.search(
-                r"\b(?:by|on)\s+([A-Z][a-z]+\s+\d{1,2}(?:,?\s+\d{4})?|\d{4}-\d{2}-\d{2})",
-                sentence,
-            )
-            actions.append(
-                ActionItem(
-                    action=sentence,
-                    owner=owner_match.group(1) if owner_match else None,
-                    due_date=date_match.group(1) if date_match else None,
-                    evidence=sentence,
-                    confidence="high" if owner_match or date_match else "medium",
-                )
-            )
+        actions = _extract_actions(utterances)
+        decisions = _extract_decisions(utterances)
 
         uncertain: list[str] = []
         if not actions:
@@ -427,21 +753,48 @@ class HeuristicEngine:
         if not requirements:
             uncertain.append("No explicit customer requirement was detected.")
 
-        summary = " ".join(sentences[:3]) if sentences else "No analyzable content was supplied."
+        if not sentences:
+            summary_text = "No analyzable content was supplied."
+            key_points: list[str] = []
+        else:
+            ranked = sorted(
+                enumerate(sentences),
+                key=lambda pair: (-_sentence_score(pair[1]), pair[0]),
+            )
+            summary_text = _join_sentences(
+                [sentences[index] for index in sorted(i for i, _ in ranked[:4])]
+            )
+            key_points = [
+                sentences[index] for index in sorted(i for i, _ in ranked[:6])
+            ]
+
         result = ConversationSummary(
-            executive_summary=summary,
-            key_discussion_points=sentences[:6],
+            executive_summary=summary_text,
+            key_discussion_points=key_points,
             customer_requirements=requirements,
-            pain_points=matching(("pain", "problem", "challenge", "slow", "manual", "difficult")),
-            objections=matching(("concern", "objection", "budget", "price", "risk", "not sure")),
-            product_interests=matching(("interested", "feature", "integration", "demo", "product")),
-            buying_signals=matching(("timeline", "budget", "evaluate", "proposal", "purchase")),
-            competitor_mentions=matching(("competitor", "alternative", "versus", "vs.")),
-            decisions_and_commitments=matching(("decided", "agreed", "committed", "approved")),
+            pain_points=matching(
+                ("pain", "problem", "challenge", "slow", "manual", "difficult")
+            ),
+            objections=matching(
+                ("concern", "objection", "budget", "price", "risk", "not sure")
+            ),
+            product_interests=matching(
+                ("interested", "feature", "integration", "demo", "product")
+            ),
+            buying_signals=matching(
+                ("timeline", "budget", "evaluate", "proposal", "purchase")
+            ),
+            competitor_mentions=matching(
+                ("competitor", "alternative", "versus", "vs.")
+            ),
+            decisions_and_commitments=decisions,
             action_items=actions,
             suggested_follow_up=(
-                "Send a concise recap that separates confirmed points from open questions, "
-                "then ask for the next agreed step."
+                "Send a recap listing each agreed action with its owner and date, "
+                "then confirm the next agreed step."
+                if actions
+                else "Send a concise recap that separates confirmed points from "
+                "open questions, then ask for the next agreed step."
             ),
             missing_or_uncertain=uncertain,
         )

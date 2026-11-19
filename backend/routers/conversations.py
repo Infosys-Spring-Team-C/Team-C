@@ -16,6 +16,7 @@ from backend.db import SalesInteraction, get_db
 from backend.deps import Principal, get_current_user, require_writer
 from backend.errors import ApiError
 from backend.intelligence import IntelligenceError, get_engine
+from backend.intelligence.heuristic import analysable_word_count
 from backend.routers._helpers import get_lead_or_404
 from backend.schemas import ConversationRead, ConversationRequest
 
