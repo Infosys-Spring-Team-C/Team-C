@@ -2,8 +2,8 @@
 
 ## SalesGenie AI — Lead Management Foundation
 
-**Author / Role:** M Doran, Backend Developer Lead\
-**Execution period in schedule:** October 12–20, 2026 (Days 1–9)
+**Author / Role:** M Doran, Backend Developer Lead  
+**Execution period in schedule:** October 12–20, 2026 (Days 1–9) 
 **Milestone:** Milestone 1 — Planning, Design, Lead Management & Evaluation
 
 ## 1. Document Header & Executive Summary
@@ -84,3 +84,4 @@ All 18 tests passed. One Starlette deprecation warning notes that using `httpx` 
 - Lead CRUD routes support pagination, filtering, lifecycle status validation, and not-found handling.
 - CSV ingestion supports row validation, duplicate detection, bulk insertion, and Windows-1252 fallback.
 - The current project test run passed all 18 tests across the lead and intelligence test files.
+

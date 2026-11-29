@@ -1,6 +1,6 @@
 # SalesGenie AI — Backend Service
 
-FastAPI backend for SalesGenie AI, an AI-assisted sales lead management and intelligence platform. The backend provides lead APIs, outreach and scoring services, CRM synchronization endpoints, and analytics APIs for the dashboard.
+FastAPI backend for SalesGenie AI, an AI-powered sales lead management and intelligence platform. The backend provides lead APIs, outreach and scoring services, CRM synchronization endpoints, and analytics APIs for the dashboard.
 
 **Backend owner:** M. Doran
 

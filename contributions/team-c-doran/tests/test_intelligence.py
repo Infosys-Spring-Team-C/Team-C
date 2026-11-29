@@ -1,6 +1,7 @@
 """Integration tests for health, outreach, and lead scoring endpoints."""
 
 import os
+import asyncio
 
 os.environ["DATABASE_URL"] = "sqlite://"
 
@@ -196,3 +197,54 @@ def test_get_score_before_calculation_returns_404(
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Lead score not found"
+
+
+def test_outreach_service_timeout_returns_504(
+    client: TestClient,
+    db_session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A slow async outreach provider is bounded by the configured deadline."""
+    lead_id = _create_lead(db_session_factory)
+
+    async def slow_generator(lead_data: dict[str, Any], tone: str) -> dict[str, str]:
+        await asyncio.sleep(0.1)
+        return {
+            "email_subject": "Late subject",
+            "email_content": "Late content",
+            "follow_up_strategy": "Late follow-up",
+        }
+
+    monkeypatch.setattr(ai_service, "generate_outreach_email", slow_generator)
+    monkeypatch.setattr(ai_service, "AI_CALL_TIMEOUT_SECONDS", 0.01)
+
+    response = client.post("/intelligence/outreach", json={"lead_id": lead_id})
+
+    assert response.status_code == 504
+    assert response.json()["detail"] == "Outreach generation timed out."
+
+
+def test_scoring_service_timeout_returns_504(
+    client: TestClient,
+    db_session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A slow async scoring provider is bounded by the configured deadline."""
+    lead_id = _create_lead(db_session_factory)
+
+    async def slow_scorer(lead_data: dict[str, Any]) -> dict[str, Any]:
+        await asyncio.sleep(0.1)
+        return {
+            "lead_score": 50,
+            "conversion_probability": 0.5,
+            "priority_level": "medium",
+            "scoring_factors": {},
+        }
+
+    monkeypatch.setattr(ai_service, "score_lead", slow_scorer)
+    monkeypatch.setattr(ai_service, "AI_CALL_TIMEOUT_SECONDS", 0.01)
+
+    response = client.post(f"/intelligence/score/{lead_id}")
+
+    assert response.status_code == 504
+    assert response.json()["detail"] == "Lead scoring timed out."
