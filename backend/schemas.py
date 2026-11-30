@@ -194,6 +194,7 @@ class LeadRead(BaseModel):
     owner_id: int | None = None
     created_at: datetime
     updated_at: datetime
+    converted_at: datetime | None = None
 
 
 class ImportRowError(BaseModel):

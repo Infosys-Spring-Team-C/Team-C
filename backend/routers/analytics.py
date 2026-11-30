@@ -68,6 +68,8 @@ def create_snapshot(
         converted_leads=summary.converted_leads,
         conversion_rate=summary.conversion_rate.value,
         pipeline_value=summary.pipeline_value.value,
+        average_response_time_days=summary.average_response_time_days.value,
+        average_sales_cycle_days=summary.average_sales_cycle_days.value,
         average_lead_score=summary.average_lead_score,
     )
     db.add(row)

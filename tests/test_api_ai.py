@@ -256,7 +256,7 @@ def test_conversation_unknown_lead_returns_404(client, rep):
 # ---------------------------------------------------------------------------
 # Module 6 - analytics, follow-ups and recommendations
 # ---------------------------------------------------------------------------
-def test_analytics_returns_only_defensible_metrics(client, lead, rep):
+def test_analytics_reports_defined_kpis_without_inventing_data(client, lead, rep):
     client.post(f"/api/v1/leads/{lead['id']}/scores", headers=rep)
 
     response = client.get("/api/v1/analytics", headers=rep)
@@ -270,14 +270,116 @@ def test_analytics_returns_only_defensible_metrics(client, lead, rep):
     assert body["conversion_rate"]["value"] == 0.0
     assert body["conversion_rate"]["pending_definition"] is False
 
-    # Undefined KPIs must be null with an explicit flag, never invented.
+    # D-10 is resolved: every KPI has a written definition.  With no supporting
+    # data the value stays null - it is never turned into a fabricated zero.
     for key in ("pipeline_value", "average_response_time_days", "average_sales_cycle_days"):
         assert body[key]["value"] is None
-        assert body[key]["pending_definition"] is True
+        assert body[key]["pending_definition"] is False
+        assert body[key]["definition"]
 
     assert len(body["pipeline_distribution"]) == 7
     assert len(body["activity_trend"]) == 14
     assert body["source"] == "database"
+
+
+def test_pipeline_value_sums_parseable_open_lead_revenue(client, lead, rep):
+    client.patch(
+        f"/api/v1/leads/{lead['id']}", headers=rep, json={"annual_revenue": "$50M-$100M"}
+    )
+    for payload in (
+        {
+            "company_name": "Open Two",
+            "email": "open2@acme.test",
+            "annual_revenue": "2.5M",
+            "stage": "prospecting",
+        },
+        {
+            "company_name": "Won Co",
+            "email": "won@acme.test",
+            "annual_revenue": "$9M",
+            "stage": "converted",
+        },
+        {
+            "company_name": "Lost Co",
+            "email": "lost@acme.test",
+            "annual_revenue": "$7M",
+            "stage": "lost",
+        },
+        {
+            "company_name": "No Value",
+            "email": "novalue@acme.test",
+            "annual_revenue": "unknown",
+            "stage": "discovery",
+        },
+    ):
+        created = client.post("/api/v1/leads", headers=rep, json=payload)
+        assert created.status_code == 201, created.text
+
+    body = client.get("/api/v1/analytics", headers=rep).json()
+    # 75M (range midpoint) + 2.5M; converted/lost/unparseable leads excluded.
+    assert body["pipeline_value"]["value"] == 77_500_000.0
+    assert body["pipeline_value"]["pending_definition"] is False
+
+
+def test_average_response_time_uses_first_logged_interaction(client, lead, rep, db):
+    from datetime import timedelta
+
+    from backend.db import Lead, SalesInteraction, utcnow
+
+    row = db.get(Lead, int(lead["id"]))
+    now = utcnow()
+    row.created_at = now - timedelta(days=4)
+    db.add_all(
+        [
+            SalesInteraction(lead_id=row.id, interaction_date=now - timedelta(days=1)),
+            SalesInteraction(lead_id=row.id, interaction_date=now - timedelta(hours=12)),
+        ]
+    )
+    db.commit()
+
+    body = client.get("/api/v1/analytics", headers=rep).json()
+    # The earliest interaction is 3 days after creation; the later one is ignored.
+    assert body["average_response_time_days"]["value"] == 3.0
+    assert body["average_response_time_days"]["pending_definition"] is False
+
+
+def test_average_sales_cycle_uses_conversion_timestamp(client, lead, rep, db):
+    from datetime import timedelta
+
+    from backend.db import Lead, utcnow
+
+    row = db.get(Lead, int(lead["id"]))
+    row.created_at = utcnow() - timedelta(days=10)
+    db.commit()
+
+    converted = client.patch(
+        f"/api/v1/leads/{lead['id']}", headers=rep, json={"stage": "converted"}
+    )
+    assert converted.status_code == 200, converted.text
+
+    body = client.get("/api/v1/analytics", headers=rep).json()
+    assert body["average_sales_cycle_days"]["value"] == 10.0
+
+    # A later edit must not move the stored conversion timestamp.
+    client.patch(f"/api/v1/leads/{lead['id']}", headers=rep, json={"industry": "SaaS"})
+    body = client.get("/api/v1/analytics", headers=rep).json()
+    assert body["average_sales_cycle_days"]["value"] == 10.0
+
+
+def test_empty_dataset_analytics_is_honest(client, rep):
+    body = client.get("/api/v1/analytics", headers=rep).json()
+
+    assert body["total_leads"] == 0
+    assert body["conversion_rate"]["value"] is None
+    assert body["conversion_rate"]["pending_definition"] is False
+    for key in ("pipeline_value", "average_response_time_days", "average_sales_cycle_days"):
+        assert body[key]["value"] is None
+        assert body[key]["pending_definition"] is False
+        assert body[key]["definition"]
+    assert len(body["pipeline_distribution"]) == 7
+    assert all(row["count"] == 0 for row in body["pipeline_distribution"])
+    assert len(body["activity_trend"]) == 14
+    assert all(row["activity"] == 0 for row in body["activity_trend"])
 
 
 def test_follow_ups_are_derived_from_stored_scores(client, lead, rep):

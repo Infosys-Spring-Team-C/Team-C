@@ -155,6 +155,11 @@ class Lead(Base, TimestampMixin):
     lifecycle_stage: Mapped[str] = mapped_column(
         String(32), default="prospecting", index=True, nullable=False
     )
+    #: Set when the lead first moves to ``converted``.  Cleared if the stage is
+    #: moved back out of ``converted``.  Used by the Module 6 sales-cycle KPI.
+    converted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     owner_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
@@ -331,6 +336,8 @@ class SalesAnalytics(Base):
     converted_leads: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     conversion_rate: Mapped[float | None] = mapped_column(Float, nullable=True)
     pipeline_value: Mapped[float | None] = mapped_column(Numeric(15, 2), nullable=True)
+    average_response_time_days: Mapped[float | None] = mapped_column(Float, nullable=True)
+    average_sales_cycle_days: Mapped[float | None] = mapped_column(Float, nullable=True)
     average_lead_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False

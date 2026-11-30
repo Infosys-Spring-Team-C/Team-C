@@ -69,6 +69,7 @@ def test_lead_is_normalised_for_the_ui():
     assert lead["lead_id"] == "7"
     assert lead["business_need"] == "Reduce manual reporting"
     assert lead["lead_status"] == "prospecting"
+    assert lead["lifecycle_stage"] == "prospecting"
     assert lead["funding_stage"] == "Series B"
 
 
@@ -357,6 +358,65 @@ def test_analytics_carries_real_aggregates_through():
     assert dashboard["follow_up_tasks"] == 2
     assert dashboard["activity_trend"][0]["activity"] == 1
     assert dashboard["source"] == "postgres"
+
+
+def test_response_time_and_sales_cycle_pass_through_with_definitions():
+    dashboard = api_compat.normalise_analytics(
+        {
+            "total_leads": 4,
+            "qualified_leads": 2,
+            "converted_leads": 1,
+            "conversion_rate": {
+                "value": 0.25,
+                "definition": "converted / total",
+                "pending_definition": False,
+            },
+            "pipeline_value": {
+                "value": 120000,
+                "definition": "open leads' revenue",
+                "pending_definition": False,
+            },
+            "average_response_time_days": {
+                "value": 2.4,
+                "definition": "creation to first interaction",
+                "pending_definition": False,
+            },
+            "average_sales_cycle_days": {
+                "value": 15.0,
+                "definition": "creation to conversion",
+                "pending_definition": False,
+            },
+        },
+        [],
+    )
+    assert dashboard["average_response_time_days"] == 2.4
+    assert dashboard["average_response_time_defined"] is True
+    assert dashboard["average_sales_cycle_days"] == 15.0
+    assert dashboard["average_sales_cycle_defined"] is True
+    assert dashboard["pipeline_value_definition"] == "open leads' revenue"
+    assert dashboard["conversion_rate_definition"] == "converted / total"
+
+
+def test_missing_kpi_values_are_not_reported_as_defined():
+    dashboard = api_compat.normalise_analytics(
+        {
+            "pipeline_value": {
+                "value": None,
+                "definition": "open leads' revenue",
+                "pending_definition": False,
+            },
+            "average_response_time_days": {
+                "value": None,
+                "definition": "creation to first interaction",
+                "pending_definition": False,
+            },
+        },
+        [],
+    )
+    assert dashboard["pipeline_value"] is None
+    assert dashboard["pipeline_value_defined"] is False
+    assert dashboard["pipeline_value_pending"] is False
+    assert dashboard["average_response_time_defined"] is False
 
 
 def test_conversation_summary_and_stored_row_are_normalised():

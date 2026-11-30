@@ -96,18 +96,19 @@ references use `file::test_name` and can be run directly with `pytest`.
 
 ---
 
-## Module 6 - Analytics (8 cases)
+## Module 6 - Analytics (9 cases)
 
 | ID | Case | Level | Req | Automated / method | Verdict |
 |---|---|---|---|---|---|
-| TC-M6-001 | Conversion rate is computed and carries a written definition | API | FR-046 | `test_api_ai.py::test_analytics_returns_only_defensible_metrics`, UAT-18 | PASS |
-| TC-M6-002 | Pipeline value is withheld while D-10 is open | API | FR-047 | `test_api_ai.py::test_analytics_returns_only_defensible_metrics`, UAT-18 | PASS |
-| TC-M6-003 | Average response time is withheld while D-10 is open | API | FR-048 | `test_api_ai.py::test_analytics_returns_only_defensible_metrics`, UAT-18 | PASS |
-| TC-M6-004 | Average sales cycle is withheld while D-10 is open | API | FR-049 | `test_api_ai.py::test_analytics_returns_only_defensible_metrics`, UAT-18 | PASS |
-| TC-M6-005 | KPI cards render on the dashboard | UAT | FR-050, AC-026 | Not executable | NOT RUN - page exists; browser walkthrough pending |
-| TC-M6-006 | Kanban pipeline matches stored stages | UAT | FR-051, AC-028 | Not executable | NOT RUN - page exists; `pipeline_distribution` data is verified |
+| TC-M6-001 | Conversion rate is computed and carries a written definition | API | FR-046 | `test_api_ai.py::test_analytics_reports_defined_kpis_without_inventing_data`, UAT-18 | PASS |
+| TC-M6-002 | Pipeline value sums parseable revenue of open leads only; ranges use the midpoint | API | FR-047 | `test_api_ai.py::test_pipeline_value_sums_parseable_open_lead_revenue`, `test_analytics.py::test_parse_revenue_amount_*`, UAT-18 | PASS |
+| TC-M6-003 | Average response time uses the first logged interaction | API | FR-048 | `test_api_ai.py::test_average_response_time_uses_first_logged_interaction`, UAT-18 | PASS |
+| TC-M6-004 | Average sales cycle uses the conversion timestamp and survives later edits | API | FR-049 | `test_api_ai.py::test_average_sales_cycle_uses_conversion_timestamp`, UAT-18 | PASS |
+| TC-M6-005 | Four KPI cards plus pipeline, response-time and cycle cards render | E2E | FR-050, AC-026 | Browser walkthrough on 30 Nov 2026: 7 cards rendered, no exception | PASS |
+| TC-M6-006 | Kanban pipeline matches stored lifecycle stages | E2E | FR-051, AC-028 | Browser walkthrough 30 Nov 2026: 7 columns, counts match 5 stored leads; `pipeline_distribution` API verified | PASS |
 | TC-M6-007 | Follow-up panel data is derived from stored scores and excludes terminal leads | API | FR-052, AC-029 | `test_api_ai.py::test_follow_ups_are_derived_from_stored_scores`, `::test_terminal_leads_are_excluded_from_follow_ups`, UAT-19 | PASS |
 | TC-M6-008 | Analytics interpretation is labelled as observation | API | FR-053 | `test_api_ai.py::test_analytics_insights_are_labelled_observations`, `test_intelligence.py::test_analytics_interpretation_is_observation_only` | PASS |
+| TC-M6-009 | Empty dataset returns null KPIs and a seven-column zero pipeline without inventing values | API + E2E | FR-053 | `test_api_ai.py::test_empty_dataset_analytics_is_honest`; dashboard empty state rendered in the browser | PASS |
 
 ---
 

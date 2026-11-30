@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend.config import get_settings
-from backend.db import Lead, get_db
+from backend.db import Lead, get_db, utcnow
 from backend.deps import Principal, get_current_user, require_manager, require_writer
 from backend.errors import ApiError
 from backend.routers._helpers import get_lead_or_404
@@ -75,6 +75,7 @@ def create_lead(
         pain_points=body.pain_points,
         lead_source=body.lead_source,
         lifecycle_stage=body.stage,
+        converted_at=utcnow() if body.stage == "converted" else None,
         owner_id=principal.id,
     )
     db.add(lead)

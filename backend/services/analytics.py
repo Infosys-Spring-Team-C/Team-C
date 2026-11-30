@@ -1,14 +1,16 @@
 """Analytics and follow-up computation.
 
-KPI definitions follow SRS FR-046 .. FR-053.  Only definitions the schema can
-actually support are computed; metrics whose definition is still an open team
-decision (SRS D-10) are returned as ``null`` with ``pending_definition=true``
-rather than being filled with an invented number.
+KPI definitions follow SRS FR-046 .. FR-053.  Decision D-10 is now resolved:
+every metric below has a written definition that the schema can support.  When
+a metric has no supporting data it is returned as ``null`` with
+``pending_definition=false`` and the reason appears in ``definition``; it is
+never filled with an invented number or a fabricated zero.
 """
 from __future__ import annotations
 
+import re
 from collections import Counter
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from sqlalchemy import func, select
@@ -27,19 +29,98 @@ from backend.db import (
 from backend.schemas import AnalyticsResponse, FollowUpItem, MetricValue
 
 QUALIFIED_STAGES = {"qualified", "proposal", "negotiation"}
+OPEN_STAGES: tuple[str, ...] = tuple(
+    stage for stage in LIFECYCLE_STAGES if stage not in TERMINAL_STAGES
+)
 
 CONVERSION_RATE_DEFINITION = (
-    "converted_leads / total_leads, computed over all stored leads. "
-    "Proposed definition for SRS D-10 - pending team approval."
+    "converted_leads / total_leads across every stored lead; a lead counts as "
+    "converted when lifecycle_stage = 'converted'. Definition approved under SRS D-10."
 )
-PENDING_VALUE = "No field in the current schema supports this metric; SRS D-10 is unresolved."
-PENDING_RESPONSE = (
-    "No response timestamps are stored, so average response time cannot be computed. SRS D-10."
+PIPELINE_VALUE_DEFINITION = (
+    "Sum of annual_revenue for open leads (prospecting, discovery, qualified, "
+    "proposal and negotiation). Ranges such as '$50M-$100M' use the midpoint; "
+    "leads without a parseable amount are excluded. Amounts are not converted "
+    "between currencies. Definition approved under SRS D-10."
 )
-PENDING_CYCLE = (
-    "No won/lost transition timestamps are stored, so average sales cycle cannot be "
-    "computed. SRS D-10."
+RESPONSE_TIME_DEFINITION = (
+    "Mean days from the lead record's creation to its first logged sales "
+    "interaction (any channel). Leads without an interaction are excluded. "
+    "Definition approved under SRS D-10."
 )
+SALES_CYCLE_DEFINITION = (
+    "Mean days from lead creation to the conversion timestamp, set when a lead "
+    "moves to 'converted'. Leads converted before the timestamp existed are "
+    "backfilled from their last update. Definition approved under SRS D-10."
+)
+
+_UNIT_MULTIPLIERS = {"k": 1_000, "m": 1_000_000, "b": 1_000_000_000}
+_AMOUNT_RE = re.compile(
+    r"(\d+(?:\.\d+)?)\s*([kmb])?"
+    r"(?:\s*(?:-|–|—|to)\s*(\d+(?:\.\d+)?)\s*([kmb])?)?"
+)
+
+
+def _as_utc(value: datetime | None) -> datetime | None:
+    """Normalise a stored datetime to UTC.
+
+    SQLite drops the offset from ``DateTime(timezone=True)`` values, so a
+    naive value is interpreted as UTC (the application always writes UTC).
+    """
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def parse_revenue_amount(value: Any) -> float | None:
+    """Parse the free-text ``annual_revenue`` field into a number.
+
+    Handles plain numbers, currency symbols and suffixes (``"$1.2M"``), and
+    ranges (``"$50M-$100M"`` -> midpoint).  Returns ``None`` when no amount can
+    be read, so the caller can exclude the lead rather than guess.
+    """
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return float(value) if value >= 0 else None
+
+    text = str(value).strip().lower()
+    if not text:
+        return None
+    for token in (",", "$", "€", "£", "usd", "eur", "gbp"):
+        text = text.replace(token, "")
+    text = (
+        text.replace("billion", "b")
+        .replace("million", "m")
+        .replace("thousand", "k")
+        .strip()
+    )
+
+    match = _AMOUNT_RE.search(text)
+    if not match:
+        return None
+
+    first = float(match.group(1)) * _UNIT_MULTIPLIERS.get(match.group(2) or "", 1)
+    if match.group(3) is None:
+        return round(first, 2)
+
+    second = float(match.group(3)) * _UNIT_MULTIPLIERS.get(match.group(4) or "", 1)
+    return round((first + second) / 2, 2)
+
+
+def _average_days(pairs: list[tuple[datetime | None, datetime | None]]) -> float | None:
+    """Mean non-negative elapsed days; ``None`` when no complete pair exists."""
+    values: list[float] = []
+    for start, end in pairs:
+        start_utc, end_utc = _as_utc(start), _as_utc(end)
+        if start_utc is None or end_utc is None:
+            continue
+        days = (end_utc - start_utc).total_seconds() / 86_400
+        if days >= 0:
+            values.append(days)
+    return round(sum(values) / len(values), 1) if values else None
 
 
 def latest_score_ids():
@@ -85,6 +166,36 @@ def compute_analytics(db: Session, settings: Settings) -> AnalyticsResponse:
         created = sum(1 for lead in leads if lead.created_at and lead.created_at.date() == day)
         trend.append({"date": day.isoformat(), "activity": created})
 
+    open_amounts = [
+        amount
+        for lead in leads
+        if lead.lifecycle_stage in OPEN_STAGES
+        for amount in (parse_revenue_amount(lead.annual_revenue),)
+        if amount is not None
+    ]
+    pipeline_value = round(sum(open_amounts), 2) if open_amounts else None
+
+    first_interactions = dict(
+        db.execute(
+            select(SalesInteraction.lead_id, func.min(SalesInteraction.interaction_date))
+            .group_by(SalesInteraction.lead_id)
+        ).all()
+    )
+    average_response_time = _average_days(
+        [
+            (lead.created_at, first_interactions.get(lead.id))
+            for lead in leads
+            if first_interactions.get(lead.id) is not None
+        ]
+    )
+    average_sales_cycle = _average_days(
+        [
+            (lead.created_at, lead.converted_at)
+            for lead in leads
+            if lead.lifecycle_stage == "converted" and lead.converted_at is not None
+        ]
+    )
+
     follow_ups = build_follow_ups(db)
 
     return AnalyticsResponse(
@@ -100,13 +211,13 @@ def compute_analytics(db: Session, settings: Settings) -> AnalyticsResponse:
             definition=CONVERSION_RATE_DEFINITION,
         ),
         pipeline_value=MetricValue(
-            value=None, definition=PENDING_VALUE, pending_definition=True
+            value=pipeline_value, definition=PIPELINE_VALUE_DEFINITION
         ),
         average_response_time_days=MetricValue(
-            value=None, definition=PENDING_RESPONSE, pending_definition=True
+            value=average_response_time, definition=RESPONSE_TIME_DEFINITION
         ),
         average_sales_cycle_days=MetricValue(
-            value=None, definition=PENDING_CYCLE, pending_definition=True
+            value=average_sales_cycle, definition=SALES_CYCLE_DEFINITION
         ),
         outreach_activity=db.scalar(select(func.count()).select_from(OutreachCampaign)) or 0,
         interactions_logged=db.scalar(select(func.count()).select_from(SalesInteraction)) or 0,

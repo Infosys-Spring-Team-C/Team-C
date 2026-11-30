@@ -1,0 +1,134 @@
+{
+    "source":  "database",
+    "is_demo":  false,
+    "generated_at":  "2026-11-30T07:59:08.764238Z",
+    "total_leads":  11,
+    "qualified_leads":  5,
+    "converted_leads":  0,
+    "average_lead_score":  36.0,
+    "conversion_rate":  {
+                            "value":  0.0,
+                            "definition":  "converted_leads / total_leads across every stored lead; a lead counts as converted when lifecycle_stage = \u0027converted\u0027. Definition approved under SRS D-10.",
+                            "pending_definition":  false
+                        },
+    "pipeline_value":  {
+                           "value":  6000000.0,
+                           "definition":  "Sum of annual_revenue for open leads (prospecting, discovery, qualified, proposal and negotiation). Ranges such as \u0027$50M-$100M\u0027 use the midpoint; leads without a parseable amount are excluded. Amounts are not converted between currencies. Definition approved under SRS D-10.",
+                           "pending_definition":  false
+                       },
+    "average_response_time_days":  {
+                                       "value":  0.0,
+                                       "definition":  "Mean days from the lead record\u0027s creation to its first logged sales interaction (any channel). Leads without an interaction are excluded. Definition approved under SRS D-10.",
+                                       "pending_definition":  false
+                                   },
+    "average_sales_cycle_days":  {
+                                     "value":  null,
+                                     "definition":  "Mean days from lead creation to the conversion timestamp, set when a lead moves to \u0027converted\u0027. Leads converted before the timestamp existed are backfilled from their last update. Definition approved under SRS D-10.",
+                                     "pending_definition":  false
+                                 },
+    "outreach_activity":  3,
+    "interactions_logged":  28,
+    "pipeline_distribution":  [
+                                  {
+                                      "stage":  "prospecting",
+                                      "count":  6
+                                  },
+                                  {
+                                      "stage":  "discovery",
+                                      "count":  0
+                                  },
+                                  {
+                                      "stage":  "qualified",
+                                      "count":  4
+                                  },
+                                  {
+                                      "stage":  "proposal",
+                                      "count":  1
+                                  },
+                                  {
+                                      "stage":  "negotiation",
+                                      "count":  0
+                                  },
+                                  {
+                                      "stage":  "converted",
+                                      "count":  0
+                                  },
+                                  {
+                                      "stage":  "lost",
+                                      "count":  0
+                                  }
+                              ],
+    "lead_score_distribution":  [
+                                    {
+                                        "band":  "0-44",
+                                        "count":  3
+                                    },
+                                    {
+                                        "band":  "45-69",
+                                        "count":  0
+                                    },
+                                    {
+                                        "band":  "70-100",
+                                        "count":  0
+                                    }
+                                ],
+    "activity_trend":  [
+                           {
+                               "date":  "2026-11-17",
+                               "activity":  0
+                           },
+                           {
+                               "date":  "2026-11-18",
+                               "activity":  2
+                           },
+                           {
+                               "date":  "2026-11-19",
+                               "activity":  0
+                           },
+                           {
+                               "date":  "2026-11-20",
+                               "activity":  0
+                           },
+                           {
+                               "date":  "2026-11-21",
+                               "activity":  0
+                           },
+                           {
+                               "date":  "2026-11-22",
+                               "activity":  0
+                           },
+                           {
+                               "date":  "2026-11-23",
+                               "activity":  0
+                           },
+                           {
+                               "date":  "2026-11-24",
+                               "activity":  0
+                           },
+                           {
+                               "date":  "2026-11-25",
+                               "activity":  0
+                           },
+                           {
+                               "date":  "2026-11-26",
+                               "activity":  0
+                           },
+                           {
+                               "date":  "2026-11-27",
+                               "activity":  0
+                           },
+                           {
+                               "date":  "2026-11-28",
+                               "activity":  0
+                           },
+                           {
+                               "date":  "2026-11-29",
+                               "activity":  0
+                           },
+                           {
+                               "date":  "2026-11-30",
+                               "activity":  9
+                           }
+                       ],
+    "follow_up_tasks":  3
+}

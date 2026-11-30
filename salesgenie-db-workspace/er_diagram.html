@@ -59,6 +59,8 @@ erDiagram
             int converted_leads
             float conversion_rate
             decimal pipeline_value
+            float average_response_time_days
+            float average_sales_cycle_days
             float average_lead_score
             timestamp created_at
         }
@@ -94,6 +96,7 @@ erDiagram
             text pain_points
             string lead_source
             string lifecycle_stage
+            timestamp converted_at
             int owner_id FK
             timestamp created_at
             timestamp updated_at

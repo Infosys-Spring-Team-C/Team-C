@@ -236,10 +236,10 @@ IDs FR-001 … FR-053 are stable. Owner column uses the confirmed team assignmen
 
 | ID | Requirement | Priority |
 |---|---|---|
-| FR-046 | The dashboard shall display **conversion rate**. *(Formula/denominator: [TO BE CONFIRMED], Decision D-10)* | Must |
-| FR-047 | The dashboard shall display **pipeline value**. *(Definition of value source: [TO BE CONFIRMED], D-10)* | Must |
-| FR-048 | The dashboard shall display **average response time**. *(Definition of "response": [TO BE CONFIRMED], D-10)* | Must |
-| FR-049 | The dashboard shall display **average sales cycle**. *(Definition of cycle start/end: [TO BE CONFIRMED], D-10)* | Must |
+| FR-046 | The dashboard shall display **conversion rate**: `converted_leads / total_leads` across all stored leads, where converted means `lifecycle_stage = 'converted'`. *(Resolved: D-10)* | Must |
+| FR-047 | The dashboard shall display **pipeline value**: the sum of `annual_revenue` for open leads (prospecting, discovery, qualified, proposal, negotiation). Ranges such as `$50M-$100M` use the midpoint; unparseable amounts are excluded; currencies are not converted. *(Resolved: D-10)* | Must |
+| FR-048 | The dashboard shall display **average response time**: mean days from lead creation to the first logged `sales_interactions` record, excluding leads with no interaction. *(Resolved: D-10)* | Must |
+| FR-049 | The dashboard shall display **average sales cycle**: mean days from lead creation to the conversion timestamp (`leads.converted_at`), set when a lead moves to `converted`; pre-existing converted leads are backfilled from `updated_at`. *(Resolved: D-10)* | Must |
 | FR-050 | The dashboard shall present KPI cards. | Must |
 | FR-051 | The dashboard shall present a Kanban-style sales pipeline visualization. | Must |
 | FR-052 | The dashboard shall include a follow-up recommendations panel. | Must |
@@ -550,7 +550,7 @@ Legend: Owner names are confirmed role assignments; test IDs reference `docs/tes
 | D-07 | Module 2 service/API-layer ownership | Open | Assign M Doran / other | Propose M Doran (backend) for M2 service layer | Mohamed Isharak M |
 | D-08 | Module 6 analytics computation ownership | Open | Assign M Doran / frontend-computed | Propose backend KPI endpoints owned by M Doran; UI by Maheksaba | Mohamed Isharak M |
 | D-09 | Lead score scale & probability format | Open | 0–100 / 1–5 / A–F | Propose 0–100 score and 0.00–1.00 probability | Mahidhar Reddy + Mohamed Isharak M |
-| D-10 | KPI formulas (conversion rate, pipeline value, avg response time, avg sales cycle) | Open | Multiple formulas per metric | Approve one formula per KPI and document it in test plan | Mohamed Isharak M + Maheksaba Akbar Shaikh |
+| D-10 | KPI formulas (conversion rate, pipeline value, avg response time, avg sales cycle) | **Resolved** | Multiple formulas per metric | Implemented as written in FR-046 .. FR-049 and returned in each metric's `definition` field | Mohamed Isharak M + Maheksaba Akbar Shaikh |
 | D-11 | Performance measurement conditions (<5 s) | Open | Cold/warm start, provider latency excluded/included | Define: warm app, local DB, provider latency included/excluded stated | Mohamed Isharak M |
 | D-12 | UAT satisfaction definition (≥85%) | Open | Survey scale and respondent set | Define survey questions and scoring before Milestone 4 | Mohamed Isharak M |
 | D-13 | Scoring accuracy metric & test dataset (≥85%) | Open | Exact match / top-k / threshold band / LLM-judged | Approve metric, dataset size and denominator before Milestone 2 evaluation | Mohamed Isharak M + Mahidhar Reddy |
@@ -592,7 +592,7 @@ Legend: Owner names are confirmed role assignments; test IDs reference `docs/tes
 6. **D-06** CRM access — blocks FR-040 … FR-042 verification.
 7. **D-07 / D-08** Module 2 and Module 6 API-layer ownership.
 8. **D-09** Score scale and probability format.
-9. **D-10** KPI formulas.
+9. ~~**D-10** KPI formulas.~~ Resolved: see FR-046 .. FR-049.
 10. **D-11 / D-12 / D-13** Definitions for the performance, UAT and accuracy targets.
 11. **D-14** Deployment meaning/topology.
 12. **D-15** Repository structure and actual implementation status.

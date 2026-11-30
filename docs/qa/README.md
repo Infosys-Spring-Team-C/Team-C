@@ -1,7 +1,7 @@
 # QA / Test Engineering Pack
 
 **Owner:** Mohamed Isharak M - QA / Test Engineer and Project Lead
-**Date:** 18 November 2026 (Milestone 3 refresh; CRM live transport and browser walkthrough added)
+**Date:** 30 November 2026 (Milestone 4 refresh; Module 6 KPIs, Kanban dashboard and empty-dataset render added)
 **Application:** SalesGenie AI (Team C)
 **Repository:** `Infosys-Spring-Team-C/Team-C`
 
@@ -25,7 +25,7 @@ estimated, inferred or copied from a plan.
 | Regression testing | [`regression-suite.md`](regression-suite.md) | Exact commands, expected counts, triggers, triage |
 | Bug tracking | [`bug-log.md`](bug-log.md) | 20 defects with severity, reproduction, status |
 | User acceptance testing | [`uat-plan.md`](uat-plan.md), [`uat-results.md`](uat-results.md) | Personas, workflows, live execution results |
-| Milestone reporting | [`milestone-test-report.md`](milestone-test-report.md), [`milestone3-test-report.md`](milestone3-test-report.md) | Summary, coverage, limitations, evidence index, sign-off |
+| Milestone reporting | [`milestone-test-report.md`](milestone-test-report.md), [`milestone3-test-report.md`](milestone3-test-report.md), [`milestone4-test-report.md`](milestone4-test-report.md) | Summary, coverage, limitations, evidence index, sign-off |
 | Traceability | [`traceability-matrix.md`](traceability-matrix.md) | Requirement → test case → automated test → status |
 
 ---
@@ -34,38 +34,38 @@ estimated, inferred or copied from a plan.
 
 | Signal | Value | Source |
 |---|---|---|
-| Automated tests, SQLite | **191 passed, 7 skipped** (18 Nov 2026 run) | `evidence/2026-11-17-pytest-sqlite.txt` (175/7 baseline) |
+| Automated tests, SQLite | **200 passed, 7 skipped** (30 Nov 2026 run) | `evidence/2026-11-30-pytest-sqlite.txt` |
 | CRM live-transport tests | **16 passed**, no network | `evidence/2026-11-18-pytest-crm-transport.txt` |
-| Automated tests, PostgreSQL 16 | **177 passed** (6 Nov 2026; not re-run on 18 Nov - Docker unavailable) | `evidence/2026-11-06-pytest-postgres.txt` |
+| Automated tests, PostgreSQL 16 | **177 passed** (6 Nov 2026; not re-run on 30 Nov - Docker unavailable) | `evidence/2026-11-06-pytest-postgres.txt` |
 | Module 5 focused tests | **14 passed** | `evidence/2026-11-17-pytest-module5-focused.txt` |
-| Generated DDL vs Alembic schema | **identical** (110 columns, 6 FKs, 31 indexes) | `evidence/2026-10-26-schema-parity.txt` |
+| Generated DDL vs Alembic schema | **identical** (plus Module 6 migration `0002_module6_kpis`) | `evidence/2026-10-26-schema-parity.txt`, `tests/test_db_workspace.py` |
 | Live UAT workflows | **25 passed, 0 partial, 0 failed** | `evidence/2026-11-17-uat-live-milestone3.md` |
 | Conversations page render (headless) | **PASS** - 7 sections, no exception | `evidence/2026-11-17-conversations-headless-render.txt` |
 | Conversations page browser walkthrough | **PASS** - every section rendered, 0 console errors, no horizontal overflow | `evidence/2026-11-18-browser-walkthrough.md` |
-| Live AI integration gate (Groq) | **6/6 operations**, `used_mock=false` | `evidence/2026-11-17-ai-integration-gate-live-groq.txt` |
-| Docker Compose stack | **3 services healthy**, API on PostgreSQL 16 (27 Oct 2026; not rebuilt 18 Nov) | `evidence/2026-10-27-docker-compose-verification.txt` |
-| Frontend integration gate | **12/12** with authentication enabled | `evidence/2026-10-27-frontend-integration-gate.txt` |
+| Analytics page browser walkthrough | **PASS** - 7 KPI cards, 7 Kanban columns, no exception | `evidence/2026-11-30-m6-analytics.txt` |
+| Analytics empty-dataset render | **PASS** - all KPIs "No data", 7 empty columns, empty state | `evidence/2026-11-30-m6-analytics.txt` |
+| Live analytics response (demo DB) | **total=11, pipeline=$6,000,000, cycle=null** | `evidence/2026-11-30-analytics-live.json` |
+| Live AI integration gate (Groq) | **6/6 operations**, `used_mock=false` | `evidence/2026-11-30-ai-integration-gate-live-groq.txt` |
+| Docker Compose stack | **3 services healthy**, API on PostgreSQL 16 (27 Oct 2026; not rebuilt 30 Nov) | `evidence/2026-10-27-docker-compose-verification.txt` |
+| Frontend integration gate | **13/13** with authentication enabled | `evidence/2026-11-30-frontend-integration-gate.txt` |
 | Clean install from declared deps | **37 passed** in a fresh virtual environment | `evidence/2026-10-27-clean-install.txt` |
 | Contributor AI suite | **86 passed** from its own folder | `contributions/mahidhar-ai-layer` |
 | Contributor backend suite | **24 passed, 1 failed** - BUG-020 (test calls a protected route without a token) | `contributions/team-c-doran` |
-| Defects open | 2 (0 critical, 0 high, 0 medium, 2 low) | [`bug-log.md`](bug-log.md) |
-| Requirements fully verified | 36 of 53 FRs (7 partial, 9 blocked, 1 not run) | [`traceability-matrix.md`](traceability-matrix.md) |
+| Defects open | 2 (0 critical, 0 high, 0 medium, 2 low) plus the HubSpot contacts-read `403` scope issue | [`bug-log.md`](bug-log.md) |
+| Requirements fully verified | **42 of 53 FRs** (5 partial, 5 blocked, 1 not run) | [`traceability-matrix.md`](traceability-matrix.md) |
 
 The 7 skipped tests are 6 PostgreSQL-only tests (they run whenever
 `TEST_DATABASE_URL` is set) and 1 opt-in LangGraph memory-checkpointer test whose optional
-extra is not installed. The SQLite run therefore passes 191 and skips 7 in the current
-198-test suite. Enabling PostgreSQL is expected to give 197 passed and 1 skipped; the last
-observed PostgreSQL run, on the older 177-test suite, was 177 passed with no skips.
+extra is not installed. The SQLite run therefore passes 200 and skips 7 in the current
+207-test suite.
 
-These are the **current** figures. The Milestone 3 pass re-ran the canonical suite, the
-full 25-workflow live UAT and the live AI gate on 17 November 2026, then added 16 CRM
-live-transport tests and a Conversations browser walkthrough on 18 November 2026. The
-PostgreSQL run and the Compose rebuild could not be repeated because Docker was unavailable. The database
-contributor's branch (`origin/team_c_sai`, commit `d4f7fd7`) was merged on 26 October 2026,
-and the AI and frontend packages were integrated on 27 October 2026. See
-[`../database-merge-notes.md`](../database-merge-notes.md),
-[`milestone-test-report.md`](milestone-test-report.md) and
-[`milestone3-test-report.md`](milestone3-test-report.md).
+These are the **current** figures. The Milestone 4 pass re-ran the canonical suite, the
+frontend integration gate and the live AI gate on 30 November 2026, walked through the
+Analytics dashboard in a browser, and rendered the dashboard against an isolated empty
+database. Module 6 adds the four defined KPIs and the `0002_module6_kpis` migration. The
+PostgreSQL run and the Compose rebuild could not be repeated because Docker was unavailable.
+See [`milestone4-test-report.md`](milestone4-test-report.md) and
+[`traceability-matrix.md`](traceability-matrix.md).
 
 ---
 
@@ -94,6 +94,12 @@ $env:GROQ_API_KEY = "<key from .env>"
 $env:SALES_GENIE_LLM_PROVIDER = "groq"
 $env:SALES_GENIE_LLM_MODEL = "openai/gpt-oss-120b"
 python scripts/check_ai_integration.py
+
+# 6. Frontend integration gate against a running API (auth enabled)
+$env:SALES_GENIE_BACKEND_BASE_URL = "http://127.0.0.1:8000"
+$env:SALES_GENIE_BACKEND_EMAIL = "demo.qa@example.com"
+$env:SALES_GENIE_BACKEND_PASSWORD = "<password>"
+python scripts/check_frontend_integration.py
 ```
 
 ---
@@ -102,6 +108,11 @@ python scripts/check_ai_integration.py
 
 | File | Contents |
 |---|---|
+| `evidence/2026-11-30-pytest-sqlite.txt` | Full pytest output, SQLite, after the Module 6 QA pass (200 passed, 7 skipped) |
+| `evidence/2026-11-30-frontend-integration-gate.txt` | Frontend integration gate, 13/13, auth enabled, live API |
+| `evidence/2026-11-30-ai-integration-gate-live-groq.txt` | Live AI gate, 6/6 operations against Groq, `used_mock=false` |
+| `evidence/2026-11-30-analytics-live.json` | Live `/api/v1/analytics` response from the demo database |
+| `evidence/2026-11-30-m6-analytics.txt` | Module 6 record: KPI definitions, dashboard walkthrough, empty-dataset render, limitations |
 | `evidence/2026-11-17-environment.txt` | Python, package versions, OS and commit under test |
 | `evidence/2026-11-17-pytest-sqlite.txt` | Full pytest output, SQLite, after the Module 5 QA pass |
 | `evidence/2026-11-17-pytest-module5-focused.txt` | The 14 Module 5 tests, verbose |
@@ -131,7 +142,8 @@ python scripts/check_ai_integration.py
 3. Anything that could not run is marked `BLOCKED` or `NOT RUN` with the reason, never
    `PASS`.
 4. No accuracy, latency or satisfaction figure is quoted without a defined metric. Where
-   the SRS decision is still open (D-10, D-11, D-12, D-13) the report says so.
+   the SRS decision is still open (D-11, D-12, D-13) the report says so; D-10 is resolved
+   and its KPI definitions are recorded in FR-046 .. FR-049.
 5. The heuristic engine is never described as a trained or calibrated model.
 6. A live model call is only claimed when a gate run recorded `used_mock=false`; a UAT run
    on the heuristic engine is reported as such, not as a model call.

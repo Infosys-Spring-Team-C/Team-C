@@ -21,7 +21,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from backend.config import Settings
-from backend.db import Lead
+from backend.db import Lead, utcnow
 from backend.schemas import ImportReport, ImportRowError, normalise_stage
 from backend.services.leads import email_key_for, find_duplicate, normalise_email
 
@@ -199,6 +199,7 @@ def import_leads(
                     pain_points=row.get("pain_points", ""),
                     lead_source=row.get("lead_source", ""),
                     lifecycle_stage=stage,
+                    converted_at=utcnow() if stage == "converted" else None,
                 )
                 db.add(lead)
                 db.flush()

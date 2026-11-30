@@ -93,14 +93,14 @@ None of these is a hidden failure.
 | FR-043 | Record CRM sync logs | M5 | TC-M5-008, TC-M5-011 | `test_crm_simulation_covers_contact_activity_and_stage`, `test_crm_sync_records_failure_and_retry`, UAT-23 | PASS - attempt, outcome, entity type, timestamp and error detail |
 | FR-044 | Conversations UI | M5 | TC-M5-013, TC-M5-014, TC-M5-015 | `test_crm_endpoints_are_mapped_to_the_canonical_api`, UAT-25, `scripts/qa_conversations_render.py`, browser walkthrough 18 Nov 2026 | PASS - page, data contract and headless render verified; browser walkthrough rendered every section with stored data, no console errors and no horizontal overflow (pixel styling not screenshotted) |
 | FR-045 | Handle CRM failure without losing the local record | M5 | TC-M5-009 | `test_crm_sync_records_failure_and_retry`, UAT-17 | PASS |
-| FR-046 | Display conversion rate | M6 | TC-M6-001 | `test_analytics_returns_only_defensible_metrics`, UAT-18 | PASS |
-| FR-047 | Display pipeline value | M6 | TC-M6-002 | `null` + `pending_definition` while D-10 is open | PARTIAL |
-| FR-048 | Display average response time | M6 | TC-M6-003 | `null` + `pending_definition` while D-10 is open | PARTIAL |
-| FR-049 | Display average sales cycle | M6 | TC-M6-004 | `null` + `pending_definition` while D-10 is open | PARTIAL |
-| FR-050 | KPI cards | M6 | TC-M6-005 | No UI | BLOCKED |
-| FR-051 | Kanban pipeline visualisation | M6 | TC-M6-006 | No UI; `pipeline_distribution` data verified | BLOCKED |
-| FR-052 | Follow-up recommendations panel | M6 | TC-M6-007 | Data verified; panel not rendered | BLOCKED |
-| FR-053 | Dashboard renders on an empty dataset, consistent with the database | M6 | TC-M6-007 | API empty-dataset verified; rendering not | BLOCKED |
+| FR-046 | Display conversion rate | M6 | TC-M6-001 | `test_analytics_reports_defined_kpis_without_inventing_data`, UAT-18 | PASS |
+| FR-047 | Display pipeline value | M6 | TC-M6-002 | `test_pipeline_value_sums_parseable_open_lead_revenue`, `test_analytics.py` parser tests | PASS - open-lead annual revenue, range midpoint, unparseable excluded |
+| FR-048 | Display average response time | M6 | TC-M6-003 | `test_average_response_time_uses_first_logged_interaction` | PASS |
+| FR-049 | Display average sales cycle | M6 | TC-M6-004 | `test_average_sales_cycle_uses_conversion_timestamp` | PASS - `converted_at` migration and backfill |
+| FR-050 | KPI cards | M6 | TC-M6-005 | Browser walkthrough 30 Nov 2026 | PASS - 7 cards rendered |
+| FR-051 | Kanban pipeline visualisation | M6 | TC-M6-006 | Browser walkthrough 30 Nov 2026; `pipeline_distribution` API | PASS - 7 columns, counts match stored stages |
+| FR-052 | Follow-up recommendations panel | M6 | TC-M6-007 | `test_follow_ups_are_derived_from_stored_scores`, browser panel | PASS - read-only panel rendered on Overview and Analytics |
+| FR-053 | Dashboard renders on an empty dataset, consistent with the database | M6 | TC-M6-009 | `test_empty_dataset_analytics_is_honest`, dashboard empty state | PASS |
 
 ---
 
@@ -133,11 +133,11 @@ None of these is a hidden failure.
 | AC-023 | Interactions stored and listed in the Conversations UI | TC-M5-004, TC-M5-014, TC-M5-015 | PASS - stored, listed, contract-verified, rendered headlessly and confirmed in the 18 Nov 2026 browser walkthrough |
 | AC-024 | Sync attempts, successes and failures logged | TC-M5-008, TC-M5-011, TC-M5-012 | PASS |
 | AC-025 | Failed sync does not delete or corrupt the local record | TC-M5-009 | PASS |
-| AC-026 | All four KPIs render with agreed definitions | TC-M6-001 to TC-M6-005 | BLOCKED - three definitions open (D-10); rendering not walked through |
-| AC-027 | KPI values match manual computation | TC-M6-001 | PARTIAL - conversion rate only; manual cross-check not performed |
-| AC-028 | Kanban matches M1 stage data | TC-M6-006 | BLOCKED - UI exists; browser walkthrough pending |
-| AC-029 | Follow-up panel shows M4-derived recommendations | TC-M6-007 | PARTIAL - data verified, panel not walked through |
-| AC-030 | Dashboard renders with an empty database | TC-M6-007 | BLOCKED - API empty case verified; empty-database render not exercised |
+| AC-026 | All four KPIs render with agreed definitions | TC-M6-001 to TC-M6-005 | PASS - definitions resolved (D-10) and 7 KPI cards rendered 30 Nov 2026 |
+| AC-027 | KPI values match manual computation | TC-M6-001 to TC-M6-004 | PASS - known-value fixtures assert exact conversion, pipeline, response-time and cycle results |
+| AC-028 | Kanban matches M1 stage data | TC-M6-006 | PASS - 7 columns, counts match the 5 stored leads (30 Nov 2026) |
+| AC-029 | Follow-up panel shows M4-derived recommendations | TC-M6-007 | PASS - data and rendered panel verified |
+| AC-030 | Dashboard renders with an empty database | TC-M6-009 | PASS - isolated empty-database API + UI rendered 0 KPIs, 7 empty Kanban columns and the empty state (30 Nov 2026) |
 
 ---
 
@@ -150,9 +150,11 @@ None of these is a hidden failure.
 | M3 Outreach | 9 | 6 | 0 | 2 | 1 |
 | M4 Scoring | 8 | 6 | 1 | 1 | 0 |
 | M5 Conversations and CRM | 10 | 7 | 3 | 0 | 0 |
-| M6 Analytics | 8 | 1 | 3 | 4 | 0 |
-| **Total** | **53** | **35** | **8** | **9** | **1** |
+| M6 Analytics | 8 | 8 | 0 | 0 | 0 |
+| **Total** | **53** | **42** | **5** | **5** | **1** |
 
-M6 shows the lowest pass rate because four of its eight requirements depend on KPI
-definitions that are still open (SRS D-10) or on a dashboard walkthrough that has not been
-done. The data behind every M6 widget is verified.
+Module 6 changed on 30 November 2026: Decision D-10 was resolved, all four KPIs are now
+computed with written definitions, and the dashboard (KPI cards, Kanban pipeline and
+follow-up panel) was walked through in a browser. The empty-database case was also rendered
+against an isolated API + UI instance: every KPI showed "No data" and all seven Kanban
+columns were empty, with no fabricated zero or exception.

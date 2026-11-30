@@ -8,6 +8,7 @@ Design: warm peach-and-cream system in ``frontend/theme.py``.
 """
 from __future__ import annotations
 
+import os
 import sys
 import time
 from datetime import datetime
@@ -55,6 +56,13 @@ STAGE_LABELS = {
 
 
 def _backend_url() -> str:
+    # An explicit environment variable wins over the checked-in secrets file so
+    # a second instance (for example an empty-database render check) can point
+    # at another API without editing project configuration.
+    for name in ("SALES_GENIE_BACKEND_BASE_URL", "BACKEND_URL"):
+        value = os.getenv(name, "").strip()
+        if value:
+            return value.rstrip("/")
     try:
         if hasattr(st, "secrets") and "BACKEND_URL" in st.secrets:
             return str(st.secrets["BACKEND_URL"]).strip().rstrip("/")
@@ -203,6 +211,29 @@ def when(value) -> str:
         return parsed.strftime("%d %b %Y, %H:%M")
     except ValueError:
         return str(value)[:19]
+
+
+def kpi_text(value, defined: bool, pending: bool, formatter) -> str:
+    """Render a KPI without ever turning missing data into a zero."""
+    if pending:
+        return "Not defined"
+    if not defined or value is None:
+        return "No data"
+    return formatter(value)
+
+
+def money(value) -> str:
+    return f"${value:,.0f}"
+
+
+def days(value) -> str:
+    return f"{value:.1f} d"
+
+
+def kpi_meta(defined: bool, pending: bool, when_defined: str, when_empty: str) -> str:
+    if pending:
+        return "Definition not agreed"
+    return when_defined if defined else when_empty
 
 
 def band_for(score) -> tuple[str, str]:
@@ -490,6 +521,7 @@ def page_overview() -> None:
     conversion_defined = analytics.get("conversion_rate_defined", False) if ok else False
     pipeline_value = analytics.get("pipeline_value") if ok else None
     pipeline_defined = analytics.get("pipeline_value_defined", False) if ok else False
+    pipeline_pending = analytics.get("pipeline_value_pending", False) if ok else False
 
     if not ok:
         theme.warning_note(
@@ -520,9 +552,14 @@ def page_overview() -> None:
         ),
         theme.kpi(
             "Pipeline value",
-            f"{pipeline_value:,.0f}" if pipeline_defined else "Not defined",
-            "Awaiting an agreed definition" if not pipeline_defined else "Defined metric",
-            "muted",
+            kpi_text(pipeline_value, pipeline_defined, pipeline_pending, money),
+            kpi_meta(
+                pipeline_defined,
+                pipeline_pending,
+                "Open leads' annual revenue",
+                "No parseable annual revenue",
+            ),
+            "accent" if pipeline_defined else "muted",
         ),
     ]
     st.markdown(theme.kpi_row(cards), unsafe_allow_html=True)
@@ -1822,8 +1859,8 @@ def page_conversations() -> None:
 def page_analytics() -> None:
     header(
         "SalesGenie / Analytics",
-        "Analytics",
-        "Pipeline distribution, qualification health and the follow-ups that need attention.",
+        "Sales analytics",
+        "The four Module 6 KPIs, a Kanban view of the pipeline and the follow-ups that need attention.",
         health_ok,
         health_payload,
     )
@@ -1842,37 +1879,140 @@ def page_analytics() -> None:
     average = analytics.get("average_lead_score")
     conversion_defined = analytics.get("conversion_rate_defined", False)
 
+    pipeline_value = analytics.get("pipeline_value")
+    pipeline_defined = analytics.get("pipeline_value_defined", False)
+    pipeline_pending = analytics.get("pipeline_value_pending", False)
+
+    response_value = analytics.get("average_response_time_days")
+    response_defined = analytics.get("average_response_time_defined", False)
+    response_pending = analytics.get("average_response_time_pending", False)
+
+    cycle_value = analytics.get("average_sales_cycle_days")
+    cycle_defined = analytics.get("average_sales_cycle_defined", False)
+    cycle_pending = analytics.get("average_sales_cycle_pending", False)
+
     cards = [
         theme.kpi("Total prospects", total, "All stored leads"),
         theme.kpi("Qualified", qualified, f"{converted} converted", "success"),
         theme.kpi(
             "Average score",
-            f"{average:.0f}" if isinstance(average, (int, float)) else "n/a",
+            f"{average:.0f}" if isinstance(average, (int, float)) else "No data",
             "Latest score per lead",
-            "accent",
+            "accent" if isinstance(average, (int, float)) else "muted",
         ),
         theme.kpi(
             "Conversion rate",
-            f"{analytics.get('conversion_rate', 0):.1f}%" if conversion_defined else "n/a",
-            "Converted / total leads" if conversion_defined else "Not enough data",
+            f"{analytics.get('conversion_rate', 0):.1f}%" if conversion_defined else "No data",
+            "Converted / total leads",
             "accent" if conversion_defined else "muted",
+        ),
+        theme.kpi(
+            "Pipeline value",
+            kpi_text(pipeline_value, pipeline_defined, pipeline_pending, money),
+            kpi_meta(
+                pipeline_defined,
+                pipeline_pending,
+                "Open leads' annual revenue",
+                "No parseable annual revenue",
+            ),
+            "accent" if pipeline_defined else "muted",
+        ),
+        theme.kpi(
+            "Avg response time",
+            kpi_text(response_value, response_defined, response_pending, days),
+            kpi_meta(
+                response_defined,
+                response_pending,
+                "Creation to first interaction",
+                "No interactions logged",
+            ),
+            "accent" if response_defined else "muted",
+        ),
+        theme.kpi(
+            "Avg sales cycle",
+            kpi_text(cycle_value, cycle_defined, cycle_pending, days),
+            kpi_meta(
+                cycle_defined,
+                cycle_pending,
+                "Creation to conversion",
+                "No converted leads",
+            ),
+            "accent" if cycle_defined else "muted",
         ),
     ]
     st.markdown(theme.kpi_row(cards), unsafe_allow_html=True)
 
+    with st.expander("KPI definitions (SRS decision D-10)"):
+        st.markdown(
+            "\n".join(
+                f"- **{label}** — {definition or 'No definition supplied.'}"
+                for label, definition in (
+                    ("Conversion rate", analytics.get("conversion_rate_definition")),
+                    ("Pipeline value", analytics.get("pipeline_value_definition")),
+                    (
+                        "Average response time",
+                        analytics.get("average_response_time_definition"),
+                    ),
+                    ("Average sales cycle", analytics.get("average_sales_cycle_definition")),
+                )
+            )
+        )
+
+    if total == 0:
+        st.write("")
+        theme.empty_state(
+            "No analytics yet",
+            "The dashboard is rendering correctly with an empty dataset. Add or import "
+            "leads to populate the pipeline and KPI values.",
+        )
+
+    st.write("")
+    theme.section("Sales pipeline", "Kanban view by lifecycle stage; scroll sideways if needed")
+    leads = st.session_state.leads_cache or []
+    by_stage: dict[str, list[dict]] = {stage: [] for stage in STAGE_LABELS}
+    for lead in leads:
+        stage = str(lead.get("lifecycle_stage") or "")
+        if stage in by_stage:
+            by_stage[stage].append(lead)
+
+    columns = []
+    tones = {"converted": "success", "lost": "error"}
+    for stage, label in STAGE_LABELS.items():
+        stage_leads = by_stage[stage]
+        stage_cards = []
+        for lead in stage_leads[:3]:
+            meta_bits = [
+                str(value)
+                for value in (lead.get("industry"), lead.get("annual_revenue"))
+                if value
+            ]
+            stage_cards.append(
+                {
+                    "title": lead.get("company_name") or "Unnamed prospect",
+                    "subtitle": lead.get("contact_name") or "No contact",
+                    "meta": " · ".join(meta_bits),
+                }
+            )
+        if len(stage_leads) > 3:
+            stage_cards.append(
+                {
+                    "title": f"+{len(stage_leads) - 3} more",
+                    "subtitle": "Open the Leads workspace",
+                }
+            )
+        columns.append(
+            {
+                "label": label,
+                "count": len(stage_leads),
+                "tone": tones.get(stage, "accent"),
+                "cards": stage_cards,
+            }
+        )
+    st.markdown(theme.kanban_board(columns, empty="No prospects"), unsafe_allow_html=True)
+
     st.write("")
     left, right = st.columns(2, gap="large")
     with left:
-        theme.section("Pipeline by stage")
-        distribution = analytics.get("pipeline_distribution") or []
-        if distribution:
-            frame = pd.DataFrame(distribution)
-            frame["stage"] = frame["stage"].map(lambda value: STAGE_LABELS.get(value, str(value).title()))
-            st.bar_chart(frame, x="stage", y="count", color="#E08D57", height=260)
-        else:
-            theme.empty_state("No pipeline data", "Stage distribution appears once leads exist.")
-
-    with right:
         theme.section("Qualification bands")
         frame = pd.DataFrame(
             {
@@ -1889,12 +2029,15 @@ def page_analytics() -> None:
         else:
             theme.empty_state("No scores yet", "Score a lead to populate this chart.")
 
-    trend = analytics.get("activity_trend") or []
-    if trend:
-        st.write("")
+    with right:
         theme.section("Activity, last 14 days", "Leads created per day")
-        trend_frame = pd.DataFrame(trend)
-        st.line_chart(trend_frame, x="date", y="activity", color="#E08D57", height=220)
+        trend = analytics.get("activity_trend") or []
+        if trend:
+            st.line_chart(
+                pd.DataFrame(trend), x="date", y="activity", color="#E08D57", height=260
+            )
+        else:
+            theme.empty_state("No activity data", "The trend appears once leads exist.")
 
     st.write("")
     theme.section("Follow-ups", "Derived from stored scores; read-only by design")

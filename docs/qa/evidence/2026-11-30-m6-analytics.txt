@@ -1,0 +1,94 @@
+Module 6 (Analytics / Dashboard) verification record
+=====================================================
+Date:        30 November 2026
+Prepared by: Mohamed Isharak M - QA / Test Engineer
+Build:       main @ 3992944 (plus the uncommitted Milestone 4 working tree)
+
+Environment
+-----------
+Python            3.11.14
+fastapi           0.162.0
+sqlalchemy        2.0.55
+streamlit         1.65.0
+pydantic          2.14.1
+Database          SQLite (demo DB) + PostgreSQL-gated tests skipped (Docker unavailable)
+Alembic revision  0002_module6_kpis (head)
+AI backend        external - Groq - openai/gpt-oss-120b
+CRM live          enabled (Salesforce + HubSpot); see CRM limitation note below
+
+What was done
+-------------
+1. Resolved SRS Decision D-10 and implemented all four Module 6 KPIs with written
+   definitions (FR-046 .. FR-049).
+2. Added leads.converted_at plus two sales_analytics KPI columns (Alembic 0002_module6_kpis).
+3. Rebuilt the Analytics page: 7 KPI cards, KPI-definitions expander, 7-column Kanban
+   pipeline, qualification bands, 14-day activity trend, follow-ups and narrative insights.
+4. Verified the empty-dataset rendering against an isolated API + UI instance.
+
+Commands and results
+--------------------
+python -m pytest -q
+    -> 200 passed, 7 skipped, 1 warning in 176.14s        (evidence: 2026-11-30-pytest-sqlite.txt)
+
+python scripts/check_frontend_integration.py
+    -> 13/13 frontend checks passed                        (evidence: 2026-11-30-frontend-integration-gate.txt)
+
+python scripts/check_ai_integration.py   (GROQ_API_KEY exported from .env)
+    -> 6/6 operations passed, used_mock=False              (evidence: 2026-11-30-ai-integration-gate-live-groq.txt)
+
+GET /api/v1/analytics   (demo DB, authenticated)
+    -> total_leads=11, qualified_leads=5, converted_leads=0
+       conversion_rate     = 0.0    pending_definition=false
+       pipeline_value      = 6000000.0 pending_definition=false
+       average_response_time_days = 0.0   pending_definition=false
+       average_sales_cycle_days   = null  pending_definition=false
+       (evidence: 2026-11-30-analytics-live.json)
+
+KPI definitions applied (SRS D-10, resolved)
+--------------------------------------------
+FR-046 Conversion rate      = converted_leads / total_leads; converted means
+                              lifecycle_stage = 'converted'.
+FR-047 Pipeline value       = sum of annual_revenue over open leads (prospecting,
+                              discovery, qualified, proposal, negotiation). Ranges use
+                              the midpoint; unparseable amounts excluded; no currency
+                              conversion.
+FR-048 Average response time= mean days from lead creation to the first logged
+                              sales_interactions record; leads without an interaction
+                              are excluded.
+FR-049 Average sales cycle  = mean days from lead creation to leads.converted_at, set
+                              when a lead moves to 'converted'; pre-existing converted
+                              leads backfilled from updated_at.
+
+Live dashboard walkthrough (demo DB, UI http://127.0.0.1:8501, API :8000)
+------------------------------------------------------------------------
+- Analytics page rendered 7 KPI cards with no exception:
+  Total prospects, Qualified, Average score, Conversion rate, Pipeline value,
+  Avg response time, Avg sales cycle.
+- Pipeline value card showed $6,000,000; sales-cycle card showed "No data"
+  (0 converted leads) - missing data is labelled, never shown as zero.
+- Kanban board rendered 7 columns (Prospecting, Discovery, Qualified, Proposal,
+  Negotiation, Converted, Lost); counts matched stored lifecycle stages.
+- Follow-ups panel and narrative-insights section rendered.
+- "KPI definitions (SRS decision D-10)" expander present.
+
+Empty-dataset render (isolated instance, API :8011, UI :8502, fresh DB with one user)
+------------------------------------------------------------------------------------
+- Overview showed 0 prospects; Analytics page rendered without error.
+- All KPI cards showed "No data" (not zero):
+  Total prospects 0, Qualified 0, Average score No data, Conversion rate No data,
+  Pipeline value No data, Avg response time No data, Avg sales cycle No data.
+- All 7 Kanban columns rendered empty ("No prospects").
+- Empty state shown: "No analytics yet - The dashboard is rendering correctly with an
+  empty dataset."
+- Instance stopped and the temporary database removed after the check.
+
+Limitations stated honestly
+---------------------------
+- The HubSpot private app still lacks crm.objects.contacts.read: contacts GET returns
+  403 while deals/tasks return 200. Writes work; scripts/check_crm_integration.py
+  therefore reports FAIL on the contacts read. This is a scope/config issue only the
+  owner can fix and is not represented as a pass.
+- PostgreSQL suite and Docker rebuild were not re-run this pass (Docker unavailable).
+- D-11 (performance conditions), D-12 (UAT satisfaction definition) and D-13 (scoring
+  accuracy dataset) remain open by design; no latency, satisfaction or accuracy figure
+  is claimed.

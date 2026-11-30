@@ -598,10 +598,10 @@ Persist a summary produced elsewhere (for example an edited summary):
   "qualified_leads": 4,
   "converted_leads": 1,
   "average_lead_score": 68.5,
-  "conversion_rate": {"value": 0.0833, "definition": "converted_leads / total_leads ... Proposed definition for SRS D-10 - pending team approval.", "pending_definition": false},
-  "pipeline_value": {"value": null, "definition": "No field in the current schema supports this metric; SRS D-10 is unresolved.", "pending_definition": true},
-  "average_response_time_days": {"value": null, "definition": "...", "pending_definition": true},
-  "average_sales_cycle_days": {"value": null, "definition": "...", "pending_definition": true},
+  "conversion_rate": {"value": 0.0833, "definition": "converted_leads / total_leads across every stored lead; ... Definition approved under SRS D-10.", "pending_definition": false},
+  "pipeline_value": {"value": 6000000.0, "definition": "Sum of annual_revenue for open leads ... ranges use the midpoint ... Definition approved under SRS D-10.", "pending_definition": false},
+  "average_response_time_days": {"value": 2.4, "definition": "Mean days from lead creation to the first logged sales interaction ... Definition approved under SRS D-10.", "pending_definition": false},
+  "average_sales_cycle_days": {"value": 15.0, "definition": "Mean days from lead creation to the conversion timestamp ... Definition approved under SRS D-10.", "pending_definition": false},
   "outreach_activity": 9,
   "interactions_logged": 3,
   "pipeline_distribution": [{"stage": "prospecting", "count": 5}, "... 7 stages"],
@@ -615,9 +615,14 @@ Rules:
 
 * `qualified_leads` counts `qualified`, `proposal`, `negotiation`.
 * `average_lead_score` uses the latest score per lead.
-* `conversion_rate` uses the proposed D-10 definition and says so in `definition`.
-* Metrics the schema cannot support are `null` with `pending_definition: true`. The frontend must
-  render them as "Not defined", never as zero.
+* Every KPI carries its agreed D-10 definition in `definition`. A metric with no supporting
+  data returns `value: null` with `pending_definition: false`; the frontend renders that as
+  "No data", never as zero. `pending_definition: true` is reserved for a metric whose
+  definition is still undecided (none remain in Module 6).
+* `pipeline_value` sums `annual_revenue` for open leads; ranges use the midpoint and
+  unparseable values are excluded.
+* `average_response_time_days` uses the earliest `sales_interactions.interaction_date` per lead.
+* `average_sales_cycle_days` uses `leads.converted_at`, set when a lead moves to `converted`.
 
 ### `POST /api/v1/analytics/insights`
 

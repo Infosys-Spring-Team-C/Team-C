@@ -6,7 +6,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from backend.db import Lead
+from backend.db import Lead, utcnow
 from backend.schemas import LeadRead, derived_status
 
 #: Columns that a client may update.  ``email_key`` is derived, never assigned
@@ -68,6 +68,7 @@ def lead_to_read(lead: Lead) -> LeadRead:
         owner_id=lead.owner_id,
         created_at=lead.created_at,
         updated_at=lead.updated_at,
+        converted_at=lead.converted_at,
     )
 
 
@@ -128,4 +129,11 @@ def apply_update(lead: Lead, values: dict[str, Any]) -> None:
         lead.email = normalise_email(lead.email)
         lead.email_key = email_key_for(lead.email)
     if stage is not None:
+        was_converted = lead.lifecycle_stage == "converted"
         lead.lifecycle_stage = stage
+        if stage == "converted" and not was_converted:
+            lead.converted_at = utcnow()
+        elif stage != "converted" and was_converted:
+            # The lead was moved back out of the won state, so the stored cycle
+            # end date no longer describes the record.
+            lead.converted_at = None

@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS sales_analytics (
 	converted_leads INTEGER NOT NULL, 
 	conversion_rate FLOAT, 
 	pipeline_value NUMERIC(15, 2), 
+	average_response_time_days FLOAT, 
+	average_sales_cycle_days FLOAT, 
 	average_lead_score FLOAT, 
 	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
 	PRIMARY KEY (id)
@@ -60,6 +62,7 @@ CREATE TABLE IF NOT EXISTS leads (
 	pain_points TEXT NOT NULL, 
 	lead_source VARCHAR(120) NOT NULL, 
 	lifecycle_stage VARCHAR(32) NOT NULL, 
+	converted_at TIMESTAMP WITH TIME ZONE, 
 	owner_id INTEGER, 
 	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
 	updated_at TIMESTAMP WITH TIME ZONE NOT NULL, 

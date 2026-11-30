@@ -537,3 +537,57 @@ def meta_row(items: list[tuple[str, str]]) -> str:
         for label, value in items
     )
     return f'<div style="display:flex;gap:1.8rem;flex-wrap:wrap;">{cells}</div>'
+
+
+def kanban_board(columns: list[dict], empty: str = "None") -> str:
+    """Render a horizontally scrollable Kanban-style pipeline.
+
+    ``columns`` is a list of ``{label, count, tone, cards}`` where each card is
+    ``{title, subtitle, meta}``.  All text is escaped here; this helper never
+    receives pre-rendered markup from the caller.
+    """
+    blocks: list[str] = []
+    for column in columns:
+        tone = str(column.get("tone", "neutral"))
+        dot = TONE.get(tone, PALETTE["muted"])
+        cards: list[str] = []
+        for card in column.get("cards", []):
+            meta = card.get("meta")
+            meta_html = (
+                f'<div class="sg-muted" style="font-size:0.72rem;margin-top:2px;">'
+                f"{esc(meta)}</div>"
+                if meta
+                else ""
+            )
+            cards.append(
+                '<div style="background:#FFFFFF;border:1px solid #F0E3DA;'
+                'border-radius:10px;padding:0.55rem 0.65rem;margin-bottom:0.45rem;">'
+                '<div style="font-weight:650;font-size:0.82rem;line-height:1.3;">'
+                f'{esc(card.get("title", ""))}</div>'
+                '<div class="sg-muted" style="font-size:0.74rem;margin-top:1px;">'
+                f'{esc(card.get("subtitle", ""))}</div>'
+                f"{meta_html}</div>"
+            )
+        body = "".join(cards) or (
+            f'<div class="sg-muted" style="font-size:0.75rem;padding:0.3rem 0;">'
+            f"{esc(empty)}</div>"
+        )
+        blocks.append(
+            '<div style="flex:0 0 172px;min-width:172px;">'
+            '<div style="display:flex;align-items:center;justify-content:space-between;'
+            'gap:6px;margin-bottom:0.45rem;">'
+            '<span style="display:flex;align-items:center;gap:6px;font-size:0.78rem;'
+            'font-weight:650;">'
+            f'<span class="sg-dot" style="background:{dot};"></span>'
+            f'{esc(column.get("label", ""))}</span>'
+            '<span class="sg-badge" style="background:#F6F1EC;color:#777487;">'
+            f'{int(column.get("count", 0) or 0)}</span></div>'
+            '<div style="background:#FFF5EF;border:1px solid #F0E3DA;border-radius:12px;'
+            'padding:0.5rem;min-height:110px;">'
+            f"{body}</div></div>"
+        )
+    return (
+        '<div style="display:flex;gap:10px;overflow-x:auto;padding:0 0 0.5rem 0;">'
+        + "".join(blocks)
+        + "</div>"
+    )

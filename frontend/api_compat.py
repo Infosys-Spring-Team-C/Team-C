@@ -223,6 +223,10 @@ def normalise_lead(raw: dict[str, Any]) -> dict[str, Any]:
         "funding_stage": raw.get("funding_stage", ""),
         "business_need": raw.get("explicit_needs", ""),
         "lead_status": raw.get("status") or raw.get("stage", ""),
+        #: Canonical lifecycle stage, used by the Kanban board.  ``lead_status``
+        #: is the presentation status (New/Active/Closed) and must not be used
+        #: for stage grouping.
+        "lifecycle_stage": raw.get("stage", ""),
         "company_description": raw.get("company_description", ""),
         "prospect_role": raw.get("prospect_role", ""),
         "engagement_history": raw.get("engagement_history", ""),
@@ -407,6 +411,12 @@ def normalise_analytics(raw: dict[str, Any], leads: list[dict[str, Any]]) -> dic
     }
     conversion = (raw.get("conversion_rate") or {}).get("value")
     pipeline_metric = raw.get("pipeline_value") or {}
+    response_metric = raw.get("average_response_time_days") or {}
+    cycle_metric = raw.get("average_sales_cycle_days") or {}
+
+    def _defined(metric: dict[str, Any]) -> bool:
+        return metric.get("value") is not None and not metric.get("pending_definition", False)
+
     industries: dict[str, int] = {}
     for lead in leads:
         key = str(lead.get("industry") or "Unknown").strip() or "Unknown"
@@ -426,10 +436,20 @@ def normalise_analytics(raw: dict[str, Any], leads: list[dict[str, Any]]) -> dic
         "conversion_rate": round(conversion * 100, 1) if conversion is not None else 0.0,
         "conversion_rate_defined": conversion is not None,
         "pipeline_value": pipeline_metric.get("value"),
-        "pipeline_value_defined": (
-            pipeline_metric.get("value") is not None
-            and not pipeline_metric.get("pending_definition", False)
+        "pipeline_value_defined": _defined(pipeline_metric),
+        "pipeline_value_pending": bool(pipeline_metric.get("pending_definition", False)),
+        "pipeline_value_definition": pipeline_metric.get("definition", ""),
+        "average_response_time_days": response_metric.get("value"),
+        "average_response_time_defined": _defined(response_metric),
+        "average_response_time_pending": bool(
+            response_metric.get("pending_definition", False)
         ),
+        "average_response_time_definition": response_metric.get("definition", ""),
+        "average_sales_cycle_days": cycle_metric.get("value"),
+        "average_sales_cycle_defined": _defined(cycle_metric),
+        "average_sales_cycle_pending": bool(cycle_metric.get("pending_definition", False)),
+        "average_sales_cycle_definition": cycle_metric.get("definition", ""),
+        "conversion_rate_definition": (raw.get("conversion_rate") or {}).get("definition", ""),
         "pipeline_distribution": raw.get("pipeline_distribution") or [],
         "activity_trend": raw.get("activity_trend") or [],
         "follow_up_tasks": raw.get("follow_up_tasks", 0),

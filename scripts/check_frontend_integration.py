@@ -110,6 +110,17 @@ def main() -> int:
     ok, dashboard = api_compat.api_get(base, "/analytics/dashboard")
     record("analytics dashboard", bool(ok and isinstance(dashboard.get("total_leads"), int)),
            f"total={dashboard.get('total_leads') if ok else '?'}")
+    record(
+        "analytics KPI contract",
+        bool(
+            ok
+            and isinstance(dashboard.get("pipeline_value_defined"), bool)
+            and dashboard.get("pipeline_value_pending") is False
+            and "average_response_time_days" in dashboard
+            and "average_sales_cycle_days" in dashboard
+        ),
+        "pipeline, response time and sales cycle exposed to the dashboard",
+    )
 
     ok, send = api_compat.api_post(
         base,
