@@ -417,6 +417,46 @@ p, li, label, span {{ color: var(--sg-text); }}
 
   /* Readable buttons and inputs on touch screens. */
   .stButton > button, .stFormSubmitButton > button {{ min-height: 42px; }}
+
+  /* Radio toggles: full-width touch buttons instead of tiny desktop dots.
+     Targets the BaseWeb radiogroup used by st.radio (auth mode toggle).
+     The stRadio container chain is fit-content by default, so stretch the
+     whole chain and split the options evenly. */
+  [data-testid="stElementContainer"]:has([data-testid="stRadio"]),
+  [data-testid="stRadio"],
+  [data-testid="stRadio"] [role="radiogroup"] {{
+    width: 100% !important;
+  }}
+  [role="radiogroup"] {{
+    gap: 0.55rem;
+  }}
+  [role="radiogroup"] > * {{
+    flex: 1 1 0 !important;
+  }}
+  [role="radiogroup"] label {{
+    display: flex;
+    align-items: center;
+    flex: 1 1 0;
+    min-height: 46px;
+    padding: 0.5rem 0.8rem;
+    background: var(--sg-surface);
+    border: 1px solid var(--sg-border);
+    border-radius: 12px;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }}
+  [role="radiogroup"] label:has(input:checked) {{
+    border-color: #F4B98F;
+    background: rgba(244, 185, 143, 0.16);
+  }}
+  [role="radiogroup"] input[type="radio"] {{
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    flex: none;
+  }}
+
   [data-testid="stSidebar"] {{ min-width: 264px; }}
 }}
 </style>
