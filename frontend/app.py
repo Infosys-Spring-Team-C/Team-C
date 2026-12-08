@@ -1618,7 +1618,15 @@ def page_outreach() -> None:
             if not recipient:
                 theme.error_note("This prospect has no email address on record.")
             else:
-                with st.spinner("Sending email..."):
+                # Build mailto: URL with encodeURIComponent so the browser
+                # opens the user's default email client pre-filled.
+                import urllib.parse
+                enc_subject = urllib.parse.quote_plus(subject or "")
+                enc_body = urllib.parse.quote_plus(body or "")
+                recipient = recipient or ""
+                mailto_url = f"mailto:{urllib.parse.quote(recipient)}?subject={enc_subject}&body={enc_body}"
+                # Record the campaign as sent in the backend first.
+                with st.spinner("Recording send..."):
                     ok, response = api_post(
                         "/outreach/send-email",
                         json_data={
@@ -1630,17 +1638,27 @@ def page_outreach() -> None:
                         },
                         timeout=30,
                     )
-                message = response.get("message") or "E-mail delivery failed."
                 if ok and response.get("success", True):
-                    theme.success_note(message)
-                    if response.get("campaign_id"):
-                        st.session_state.email_status = "sent"
-                    st.session_state.outreach_flash = message
-                    st.toast("E-mail sent.")
+                    # Redirect the browser to the mailto: URL so the user's
+                    # own email client handles the send.
+                    st.components.v1.html(
+                        f'<script>window.location.href="{mailto_url}"</script>',
+                        height=0,
+                    )
+                    theme.success_note(
+                        f"Opening your email client for: {recipient}"
+                    )
+                    st.session_state.email_status = "sent"
+                    st.session_state.outreach_flash = (
+                        f"Mailto redirect prepared. Your email client is now open."
+                    )
+                    st.toast("Opening email client...")
                 elif response.get("configured"):
-                    theme.error_note(f"Delivery failed. {message}")
+                    theme.error_note(f"Delivery failed. {response.get('message')}")
                 else:
-                    theme.warning_note(f"Not sent. {message}", "Delivery is not configured")
+                    theme.warning_note(
+                        f"Not sent. {response.get('message')}", "Delivery is not configured"
+                    )
 
 
 def page_conversations() -> None:

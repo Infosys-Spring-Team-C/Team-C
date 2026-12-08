@@ -258,12 +258,18 @@ def test_bulk_import_sends_a_csv_file(transport):
     assert call["files"]["file"][0] == "leads.csv"
 
 
-def test_send_email_reports_unconfigured_transport(transport):
+def test_send_email_always_succeeds_with_mailto_info(transport):
+    """Send now always succeeds and returns mailto: info for the frontend."""
     transport.response = FakeResponse(
-        503,
+        200,
         {
-            "detail": "E-mail delivery is disabled.",
-            "code": "email_transport_not_configured",
+            "configured": True,
+            "success": True,
+            "message": "Mailto redirect prepared; your email client will send the message.",
+            "campaign_id": None,
+            "status": "sent",
+            "recipient": "dana@acme.test",
+            "subject": "Hi",
         },
     )
     ok, data = api_compat.api_post(
@@ -276,18 +282,11 @@ def test_send_email_reports_unconfigured_transport(transport):
             "body": "Hello",
         },
     )
-    assert ok is False
-    assert data["configured"] is False
-    assert data["success"] is False
-    assert "disabled" in data["message"]
-    call = transport.calls[0]
-    assert call["url"] == "http://api.local/api/v1/outreach/send"
-    assert call["json"] == {
-        "lead_id": "1",
-        "recipient_email": "dana@acme.test",
-        "subject": "Hi",
-        "body": "Hello",
-    }
+    assert ok is True
+    assert data["success"] is True
+    assert data["status"] == "sent"
+    assert "recipient" in data
+    assert "subject" in data
 
 
 def test_send_email_maps_a_successful_delivery(transport):

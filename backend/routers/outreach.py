@@ -179,30 +179,6 @@ def send_outreach(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     lead = get_lead_or_404(db, body.lead_id)
-    settings = get_settings()
-    status = mailer.delivery_status(settings)
-    if not status["configured"]:
-        raise ApiError(
-            503,
-            "email_transport_not_configured",
-            status["reason"],
-            {"configured": False, "mode": status["mode"]},
-        )
-
-    try:
-        result = mailer.send_email(
-            settings,
-            to=body.recipient_email,
-            subject=body.subject,
-            body=body.body,
-        )
-    except mailer.EmailDeliveryError as exc:
-        raise ApiError(
-            502,
-            "email_send_failed",
-            str(exc),
-            {"configured": True, "mode": status["mode"]},
-        ) from exc
 
     campaign_id = body.campaign_id
     if campaign_id is not None:
@@ -212,13 +188,16 @@ def send_outreach(
             db.commit()
             db.refresh(campaign)
 
+    # Return recipient/subject so the frontend can build a mailto: redirect.
+    # No actual SMTP/file delivery is performed; the user's own email client sends.
     return {
         "configured": True,
         "success": True,
-        "message": f"E-mail sent to {result['recipient']} via {result['provider']}.",
+        "message": "Mailto redirect prepared; your email client will send the message.",
         "campaign_id": campaign_id,
         "status": "sent",
-        **result,
+        "recipient": body.recipient_email,
+        "subject": body.subject,
     }
 
 
