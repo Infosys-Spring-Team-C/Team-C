@@ -20,6 +20,11 @@
 **Not claimed:** delivery to a real external inbox. That requires operator SMTP credentials and
 has not been exercised.
 
+**Evidence:** `docs/qa/evidence/2026-12-08-email-delivery.txt`,
+`2026-12-08-email-transports.txt`, `2026-12-08-pytest-sqlite.txt`,
+`2026-12-08-browser-mobile.txt`, `2026-12-08-browser-desktop.txt`,
+`2026-12-08-browser-send.txt`.
+
 ---
 
 ## Milestone 3 re-run - 17 November 2026

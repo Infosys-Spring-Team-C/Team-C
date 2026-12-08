@@ -121,7 +121,7 @@ decision and the next step", not a demonstration of a stand-in.
 | FR-049..FR-051 CRM | Field maps, simulated sync, audit logs and an opt-in live transport implemented; live run not verified | `routers/analytics.py`, `services/crm_transport.py` |
 | FR-052..FR-053 analytics | Implemented; three KPIs pending definition | `services/analytics.py` |
 | NFR-005 auth/RBAC | Implemented, tested | `security.py`, `deps.py`, `routers/auth.py` |
-| NFR-009 testing | Implemented; 198 tests collected (191 passed + 7 skipped on SQLite) | `tests/` |
+| NFR-009 testing | Implemented; 222 tests collected (215 passed + 7 skipped on SQLite, 8 December 2026) | `tests/` |
 | NFR-010 deployment | Verified: Compose stack builds and all three services are healthy | `Dockerfile`, `docker-compose.yml` |
 
 This snapshot is intentionally conservative; the detailed requirement text remains in

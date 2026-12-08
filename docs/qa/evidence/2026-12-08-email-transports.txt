@@ -1,0 +1,82 @@
+E-mail delivery - disabled, validation, SMTP failure and SMTP sink
+==================================================================
+Date:        8 December 2026
+Prepared by: Mohamed Isharak M - QA / Test Engineer
+Build:       main @ 7c00cee
+Script:      mailer_modes_evidence.py
+Sink:        python -u -m smtpd -n -c DebuggingServer 127.0.0.1:2525
+
+Covers the three configured transports and the two failure paths. The SMTP
+conversation below is a real smtplib exchange with a local debugging sink; no
+external relay or credentials were available, so no real inbox delivery is
+claimed.
+
+Executed: 2026-12-08T14:34:23+05:30
+
+## A. EMAIL_DELIVERY_MODE=disabled (default)
+
+### delivery-status
+{
+  "mode": "disabled",
+  "configured": false,
+  "from_address": "",
+  "smtp_host": "",
+  "smtp_port": 587,
+  "use_tls": true,
+  "use_ssl": false,
+  "reason": "E-mail delivery is disabled. Set EMAIL_DELIVERY_MODE=smtp with SMTP_* settings to enable real delivery."
+}
+
+### send refused
+E-mail delivery is disabled. Set EMAIL_DELIVERY_MODE=smtp with SMTP_* settings to enable real delivery.
+
+## B. Invalid recipient is rejected before any transport
+
+### send refused
+'not-an-address' is not a valid e-mail address.
+
+## C. SMTP transport with an unreachable relay -> user-safe failure
+
+### send failed as expected
+SMTP delivery failed: timed out
+
+## D. SMTP transport against a local sink on 127.0.0.1:2525
+
+### delivery-status
+{
+  "mode": "smtp",
+  "configured": true,
+  "from_address": "qa@salesgenie.local",
+  "smtp_host": "127.0.0.1",
+  "smtp_port": 2525,
+  "use_tls": false,
+  "use_ssl": false,
+  "reason": ""
+}
+
+### send result
+{
+  "mode": "smtp",
+  "provider": "smtp",
+  "message_id": "<179672066580.5160.14623020702652513738@salesgenie.local>",
+  "recipient": "qa.sink@example.com",
+  "location": "127.0.0.1",
+  "sent_at": "2026-12-08T09:04:25.856273+00:00"
+}
+
+RESULT: PASS - disabled refuses, invalid address refuses, unreachable relay fails safely, and a real SMTP conversation succeeded.
+
+===== SMTP SINK CAPTURE =====
+---------- MESSAGE FOLLOWS ----------
+b'Subject: SalesGenie SMTP sink check'
+b'From: SalesGenie QA <qa@salesgenie.local>'
+b'To: qa.sink@example.com'
+b'Date: Tue, 08 Dec 2026 09:04:25 +0000'
+b'Message-ID: <179672066580.5160.14623020702652513738@salesgenie.local>'
+b'Content-Type: text/plain; charset="utf-8"'
+b'Content-Transfer-Encoding: 7bit'
+b'MIME-Version: 1.0'
+b'X-Peer: 127.0.0.1'
+b''
+b'This message was delivered by the SalesGenie mailer over SMTP.'
+------------ END MESSAGE ------------

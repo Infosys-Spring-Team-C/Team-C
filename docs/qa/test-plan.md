@@ -105,7 +105,7 @@ Exact versions are recorded in [`evidence/2026-10-26-environment.txt`](evidence/
 
 | # | Criterion | Target | Actual |
 |---|---|---|---|
-| 1 | All automated tests pass on SQLite | 100% | Met - 175 passed, 7 skipped (17 November 2026) |
+| 1 | All automated tests pass on SQLite | 100% | Met - 215 passed, 7 skipped (8 December 2026) |
 | 2 | All automated tests pass on PostgreSQL | 100% | Met - 177 passed (6 November 2026; not re-run 17 November) |
 | 3 | No open Critical defects; every open High defect has an external blocker | 0 critical | Met - 0 critical, 0 High; two Low open (BUG-011, BUG-020) |
 | 4 | Every Must-priority FR has a verdict | 100% | Met - see traceability matrix |

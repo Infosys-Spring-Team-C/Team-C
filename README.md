@@ -302,11 +302,10 @@ python -m pytest -q
 
 Verified results:
 
-* SQLite only (18 November 2026): **191 passed, 7 skipped** - 6 PostgreSQL-only tests and 1
-  opt-in LangGraph test. This includes the 16 CRM live-transport tests added on 18 November,
-  the expanded frontend adapter/login/normaliser tests, the intelligence package tests, the
-  Groq provider tests and the merge-integration tests. The 17 November run was 175 passed,
-  7 skipped before the transport tests existed.
+* SQLite only (8 December 2026): **215 passed, 7 skipped** - 6 PostgreSQL-only tests and 1
+  opt-in LangGraph test. This adds the `test_mailer.py` transport tests and the send/auth/analytics
+  coverage for the SRS D-05 e-mail work. The 18 November run was 191 passed / 7 skipped and the
+  17 November run was 175 passed / 7 skipped.
 * With PostgreSQL 16 (6 November 2026): **177 passed, 0 skipped**, including schema,
   migration up/down and dialect-parity checks.
 
