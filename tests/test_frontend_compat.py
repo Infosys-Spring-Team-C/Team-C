@@ -33,6 +33,7 @@ def _no_ambient_token(monkeypatch):
     ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(api_compat, "_TOKEN", None)
+    monkeypatch.setattr(api_compat, "_ALLOW_ENV_AUTO_LOGIN", True)
 
 
 @pytest.fixture
@@ -259,17 +260,98 @@ def test_bulk_import_sends_a_csv_file(transport):
 
 def test_send_email_reports_unconfigured_transport(transport):
     transport.response = FakeResponse(
-        501, {"detail": "No e-mail delivery provider is configured."}
+        503,
+        {
+            "detail": "E-mail delivery is disabled.",
+            "code": "email_transport_not_configured",
+        },
     )
     ok, data = api_compat.api_post(
         "http://api.local",
         "/outreach/send-email",
-        json_data={"lead_id": "1", "subject": "Hi", "body": "Hello"},
+        json_data={
+            "lead_id": "1",
+            "recipient_email": "dana@acme.test",
+            "subject": "Hi",
+            "body": "Hello",
+        },
     )
     assert ok is False
     assert data["configured"] is False
     assert data["success"] is False
-    assert "e-mail delivery provider" in data["message"]
+    assert "disabled" in data["message"]
+    call = transport.calls[0]
+    assert call["url"] == "http://api.local/api/v1/outreach/send"
+    assert call["json"] == {
+        "lead_id": "1",
+        "recipient_email": "dana@acme.test",
+        "subject": "Hi",
+        "body": "Hello",
+    }
+
+
+def test_send_email_maps_a_successful_delivery(transport):
+    transport.response = FakeResponse(
+        200,
+        {
+            "configured": True,
+            "success": True,
+            "message": "E-mail sent to dana@acme.test via smtp.",
+            "campaign_id": 7,
+            "status": "sent",
+        },
+    )
+    ok, data = api_compat.api_post(
+        "http://api.local",
+        "/outreach/send-email",
+        json_data={
+            "lead_id": "1",
+            "recipient_email": "dana@acme.test",
+            "subject": "Hi",
+            "body": "Hello",
+            "campaign_id": 7,
+        },
+    )
+    assert ok is True
+    assert data["success"] is True
+    assert data["campaign_id"] == 7
+    assert "sent" in data["message"]
+    assert transport.calls[0]["json"]["campaign_id"] == 7
+
+
+def test_delivery_status_is_forwarded(transport):
+    transport.response = FakeResponse(
+        200, {"mode": "smtp", "configured": True, "from_address": "a@b.test"}
+    )
+    ok, data = api_compat.api_get("http://api.local", "/outreach/delivery-status")
+    assert ok is True
+    assert data["mode"] == "smtp"
+    assert transport.calls[0]["url"].endswith("/api/v1/outreach/delivery-status")
+
+
+def test_session_token_helpers_roundtrip():
+    api_compat.set_token("session-token")
+    assert api_compat.get_token() == "session-token"
+    assert api_compat.has_token() is True
+    api_compat.clear_token()
+    assert api_compat.get_token() is None
+    assert api_compat.has_token() is False
+
+
+def test_env_auto_login_can_be_disabled(monkeypatch, transport):
+    monkeypatch.setenv("SALES_GENIE_BACKEND_TOKEN", "env-token")
+    transport.response = FakeResponse(401, {"detail": "Not authenticated"})
+    api_compat.set_env_auto_login(False)
+    assert api_compat.get_token() is None
+    ok, data = api_compat.api_get("http://api.local", "/leads/")
+    assert ok is False
+    assert data["status_code"] == 401
+
+    api_compat.set_env_auto_login(True)
+    transport.response = FakeResponse(200, [])
+    ok, _ = api_compat.api_get("http://api.local", "/leads/")
+    assert ok is True
+    assert transport.calls[-1]["headers"]["Authorization"] == "Bearer env-token"
 
 
 def test_missing_draft_is_reported_not_faked(transport):

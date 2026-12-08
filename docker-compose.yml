@@ -54,8 +54,22 @@ services:
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      EMAIL_DELIVERY_MODE: ${EMAIL_DELIVERY_MODE:-disabled}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-SalesGenie AI}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
+      SMTP_USE_SSL: ${SMTP_USE_SSL:-false}
+      SMTP_TIMEOUT_SECONDS: ${SMTP_TIMEOUT_SECONDS:-15}
+      EMAIL_OUTBOX_DIR: ${EMAIL_OUTBOX_DIR:-/app/email_outbox}
     ports:
       - "127.0.0.1:8000:8000"
+    volumes:
+      # `EMAIL_DELIVERY_MODE=file` writes .eml messages here.
+      - salesgenie_outbox:/app/email_outbox
     depends_on:
       db:
         condition: service_healthy
@@ -92,3 +106,4 @@ services:
 
 volumes:
   salesgenie_pgdata:
+  salesgenie_outbox:

@@ -99,8 +99,9 @@ Best,
 * They do not name a product benefit the record does not support. With an empty
   `product_service` the package writes "our solution" rather than inventing a
   capability.
-* They do not send anything. Delivery is a separate endpoint and returns `501`
-  because no provider is configured (SRS D-05).
+* They do not send anything by themselves. Delivery is a separate endpoint
+  (`POST /outreach/send`) with an explicit transport: `disabled` refuses with
+  `503`, `file` writes a `.eml`, and `smtp` delivers through the relay (SRS D-05).
 
 ### Live Groq draft (6 November 2026)
 
@@ -230,7 +231,7 @@ Verified in the browser against the containerised stack:
 | Copy message | Copies the current subject and body |
 | Save draft | Persists the edited draft; the stored body was read back through the API after saving |
 | Record as sent | Marks the draft sent manually; no email is transmitted |
-| Send email | Refuses visibly with the backend's `501` reason |
+| Send email | Delivers when a transport is configured; otherwise refuses visibly with the backend's `503` reason |
 | Lead Score card | Shows score, band, `n/a` conversion probability and the four dimension bars from the stored factors |
 | Outreach Strategy card | Shows priority, timing, channel and content strategy from the recommendation |
 
@@ -268,8 +269,10 @@ Both are closed with tests and are recorded in [`bug-log.md`](bug-log.md).
    fabricated research), not by human sales reviewers.
 4. Only six demo leads across six industries were exercised. Broader industry
    coverage needs more records and a review panel.
-5. Email delivery and CRM transport remain unimplemented by design (SRS D-05,
-   D-06); the CRM path now has a clearly-labelled simulator.
+5. E-mail transport is implemented but a real inbox was not exercised (no SMTP
+   credentials); `file` mode and a local SMTP sink were verified. CRM live
+   transport remains unverified against a real org (SRS D-06); the CRM path has
+   a clearly-labelled simulator.
 
 ---
 

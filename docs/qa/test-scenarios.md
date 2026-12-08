@@ -116,9 +116,9 @@ defect.
 *Precondition:* an authenticated writer.
 *Steps:* call the send endpoint.
 *Acceptance:* `AC-015`
-*Verdict:* **PASS** - returns `501 email_transport_not_configured` with an explicit
-message referencing D-05. Nothing is sent and no campaign is marked sent.
-Evidence: `TC-M3-007`, UAT-13.
+*Verdict:* **PASS** - with delivery disabled it returns `503 email_transport_not_configured`,
+sends nothing and leaves the campaign unchanged. With `file`/`smtp` it delivers and returns
+`200`; a successful send marks a supplied campaign `sent`. Evidence: `TC-M3-007`, UAT-13.
 
 ### SCN-M3-05 - No invented claims
 *Precondition:* a prospect without pain points and without industry.

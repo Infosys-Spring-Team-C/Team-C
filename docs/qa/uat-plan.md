@@ -104,7 +104,7 @@ the runner.
 | UAT-10 | rep | Submit an invalid prospect | `422` with field errors, nothing stored | AC-005 |
 | UAT-11 | rep | Analyse a company | Needs, opportunities, qualification, missing information returned and stored | FR-011 to FR-016 |
 | UAT-12 | rep | Generate outreach, edit it, open the history | Draft generated, edit accepted, history contains the campaign | FR-019 to FR-026 |
-| UAT-13 | rep | Press Send | Refused with `501 email_transport_not_configured`; nothing sent | FR-024, AC-015 |
+| UAT-13 | rep | Press Send | Delivers with an explicit transport (`file` or `smtp`); with `disabled`, refused with `503 email_transport_not_configured` and nothing sent | FR-024, AC-015 |
 | UAT-14 | rep | Score a lead | 0-100 score, four factors summing to 100 points, `conversion_probability` null | FR-028 to FR-031 |
 | UAT-15 | rep | Read the next-best-action | Action, reason, priority, timing, channel and a follow-up draft | FR-032, AC-019 |
 | UAT-16 | rep | Log a call and read the summary | Summary, key points and action items returned and stored | FR-036 to FR-039 |

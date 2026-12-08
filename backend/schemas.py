@@ -320,6 +320,22 @@ class OutreachDraftWrite(BaseModel):
     status: Literal["draft", "approved", "sent", "archived"] = "draft"
 
 
+class SendEmailRequest(BaseModel):
+    lead_id: int
+    recipient_email: str = Field(min_length=3, max_length=320)
+    subject: str = Field(min_length=1, max_length=500)
+    body: str = Field(min_length=1, max_length=40000)
+    campaign_id: int | None = None
+
+    @field_validator("recipient_email")
+    @classmethod
+    def _valid_recipient(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not _EMAIL_RE.match(cleaned):
+            raise ValueError("recipient_email must be a valid e-mail address.")
+        return cleaned
+
+
 class OutreachCampaignRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -376,6 +392,7 @@ class AnalyticsResponse(BaseModel):
     average_response_time_days: MetricValue
     average_sales_cycle_days: MetricValue
     outreach_activity: int
+    sent_campaigns: int = 0
     interactions_logged: int
     pipeline_distribution: list[dict[str, Any]]
     lead_score_distribution: list[dict[str, Any]]

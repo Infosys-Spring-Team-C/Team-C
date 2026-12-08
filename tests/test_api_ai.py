@@ -133,14 +133,112 @@ def test_outreach_draft_can_be_edited_and_marked_sent(client, lead, rep):
     assert sent.json()["status"] == "sent"
 
 
-def test_outreach_send_never_sends_and_reports_501(client, lead, rep):
+def _send_payload(lead: dict, **overrides) -> dict:
+    payload = {
+        "lead_id": int(lead["id"]),
+        "recipient_email": "dana@acme.test",
+        "subject": "Discovery follow-up",
+        "body": "Thanks for the call. Here is the summary we discussed.",
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_outreach_send_refuses_when_delivery_is_disabled(client, lead, rep, monkeypatch):
+    from dataclasses import replace
+
+    from backend.config import get_settings
+    from backend.routers import outreach
+
+    settings = replace(get_settings(), email_delivery_mode="disabled")
+    monkeypatch.setattr(outreach, "get_settings", lambda: settings)
+
+    response = client.post(
+        "/api/v1/outreach/send", headers=rep, json=_send_payload(lead)
+    )
+    assert response.status_code == 503
+    body = response.json()
+    assert body["code"] == "email_transport_not_configured"
+    assert "EMAIL_DELIVERY_MODE" in body["detail"]
+
+
+def test_outreach_send_requires_recipient_subject_and_body(client, lead, rep):
     response = client.post(
         "/api/v1/outreach/send", headers=rep, json={"lead_id": int(lead["id"])}
     )
-    assert response.status_code == 501
+    assert response.status_code == 422
+
+
+def test_outreach_send_delivers_in_file_mode_and_records_campaign(
+    client, lead, rep, monkeypatch, tmp_path
+):
+    from dataclasses import replace
+
+    from backend.config import get_settings
+    from backend.routers import outreach
+
+    settings = replace(
+        get_settings(),
+        email_delivery_mode="file",
+        email_outbox_dir=str(tmp_path),
+        smtp_from="sales@salesgenie.test",
+    )
+    monkeypatch.setattr(outreach, "get_settings", lambda: settings)
+
+    generated = client.post(
+        "/api/v1/outreach/generate", headers=rep, json={"lead_id": int(lead["id"])}
+    ).json()
+
+    response = client.post(
+        "/api/v1/outreach/send",
+        headers=rep,
+        json=_send_payload(lead, campaign_id=generated["id"]),
+    )
+    assert response.status_code == 200, response.text
     body = response.json()
-    assert body["code"] == "email_transport_not_configured"
-    assert "never sends" in body["detail"]
+    assert body["success"] is True
+    assert body["mode"] == "file"
+    assert body["recipient"] == "dana@acme.test"
+
+    messages = list(tmp_path.glob("*.eml"))
+    assert len(messages) == 1
+    raw = messages[0].read_bytes()
+    assert b"Subject: Discovery follow-up" in raw
+    assert b"To: dana@acme.test" in raw
+    assert b"Thanks for the call." in raw
+
+    campaign = client.get(
+        f"/api/v1/outreach/campaigns/{generated['id']}", headers=rep
+    ).json()
+    assert campaign["status"] == "sent"
+
+    analytics = client.get("/api/v1/analytics", headers=rep).json()
+    assert analytics["sent_campaigns"] == 1
+
+
+def test_outreach_send_reports_smtp_failure_as_502(client, lead, rep, monkeypatch):
+    from dataclasses import replace
+
+    from backend.config import get_settings
+    from backend.routers import outreach
+
+    settings = replace(
+        get_settings(),
+        email_delivery_mode="smtp",
+        smtp_host="127.0.0.1",
+        smtp_port=1,
+        smtp_from="sales@salesgenie.test",
+        smtp_use_tls=False,
+        smtp_use_ssl=False,
+        smtp_timeout_seconds=1.0,
+    )
+    monkeypatch.setattr(outreach, "get_settings", lambda: settings)
+
+    response = client.post(
+        "/api/v1/outreach/send", headers=rep, json=_send_payload(lead)
+    )
+    assert response.status_code == 502
+    assert response.json()["code"] == "email_send_failed"
 
 
 def test_outreach_missing_campaign_returns_404(client, rep):

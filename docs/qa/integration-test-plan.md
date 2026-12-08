@@ -20,7 +20,7 @@ document records what was connected, how it was exercised, and what actually hap
 | INT-E | FastAPI → Streamlit frontend | HTTP + JSON | Documented contract | Verified - 12/12 gate with auth enabled, plus a browser check |
 | INT-F | API container → PostgreSQL container | TCP | Docker Compose | Verified - db, api and frontend healthy; migration applied |
 | INT-G | API → CRM provider | HTTPS | Not configured | **Blocked** - SRS D-06. A labelled simulator covers contact, activity and deal-stage payloads and writes audit rows |
-| INT-H | API → e-mail provider | SMTP/API | Not configured | **Blocked** - SRS D-05 |
+| INT-H | API → e-mail provider | SMTP | `EMAIL_DELIVERY_MODE=smtp` (or `file` for offline verification) | Verified against a local SMTP sink and in `file` mode; real-inbox delivery not verified (no SMTP credentials) |
 
 ---
 
@@ -102,8 +102,7 @@ asserted by the API tests: response shapes, pagination headers, error envelope, 
   counts without a second call.
 * The AI endpoints are server-side. The frontend must call generation endpoints and must
   not post client-computed AI output.
-* `501` responses carry a machine-readable `code` so the UI can disable the button and
-  explain why.
+* Error responses carry a machine-readable `code` so the UI can explain the refusal.
 
 **What is NOT proven:** that the Streamlit application consumes the contract correctly.
 No frontend exists yet. This is `TC-E2E-003`.
@@ -129,10 +128,13 @@ BUG-012 is closed.
 
 ## 7. INT-G / INT-H - External services
 
-Both are refused visibly and safely:
+Both are refused visibly and safely when the live transport is not configured:
 
-* `POST /outreach/send` → `501 email_transport_not_configured`, nothing sent, campaign
-  unchanged.
+* `POST /outreach/send` → with `EMAIL_DELIVERY_MODE=disabled` (the default) it returns
+  `503 email_transport_not_configured` and transmits nothing. With `file` it writes a valid
+  `.eml`; with `smtp` it performs a real SMTP conversation. A transport failure surfaces as
+  `502 email_send_failed`. The successful `file` and local-SMTP-sink paths were exercised end
+  to end; a real inbox was not, because no SMTP credentials were available.
 * `POST /crm/sync` → `501 crm_not_configured`, a failure row written to `crm_sync_logs`,
   local records intact. With `"simulate": true` the same endpoint maps the lead onto a
   provider-neutral contact, activity or deal record and writes a `mode=simulated` audit row;

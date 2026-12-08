@@ -93,6 +93,9 @@ html, body, [class*="css"] {{
 [data-testid="stHeader"] {{
   background: transparent;
   height: 0;
+  /* The header is empty (toolbar/deploy button hidden) but still spans the top
+     strip; without this it swallows taps on the first control on narrow screens. */
+  pointer-events: none;
 }}
 [data-testid="stToolbar"] {{ display: none; }}
 .stAppDeployButton, [data-testid="stAppDeployButton"] {{ display: none; }}
@@ -367,6 +370,46 @@ p, li, label, span {{ color: var(--sg-text); }}
 @media (max-width: 900px) {{
   .block-container {{ padding: 1rem 1rem 2rem 1rem; }}
   .sg-page-title {{ font-size: 1.45rem; }}
+}}
+
+/* ---------- Mobile ---------- */
+/* The in-content page selector is the only navigation on a phone; hide it on
+   wider screens where the sidebar is visible. */
+@media (min-width: 641px) {{
+  .st-key-mobile_nav {{ display: none !important; }}
+}}
+@media (max-width: 640px) {{
+  .block-container {{
+    padding: 0.75rem 0.7rem 3rem 0.7rem;
+    max-width: 100%;
+  }}
+  .sg-page-title {{ font-size: 1.28rem; }}
+  .sg-page-sub {{ font-size: 0.86rem; }}
+  .sg-kpi {{ min-height: 96px; padding: 0.8rem 0.85rem; }}
+  .sg-kpi-value {{ font-size: 1.5rem; }}
+  .sg-kpi-label {{ font-size: 0.68rem; }}
+
+  /* Stack Streamlit columns instead of squeezing them side by side. */
+  [data-testid="stHorizontalBlock"] {{
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }}
+  [data-testid="column"] {{
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    min-width: 100% !important;
+  }}
+
+  /* Keep tab strips and wide tables scrollable rather than clipped. */
+  [data-testid="stTabs"] [data-baseweb="tab-list"] {{
+    width: 100%;
+    overflow-x: auto;
+  }}
+  [data-testid="stDataFrame"] {{ max-width: 100%; }}
+
+  /* Readable buttons and inputs on touch screens. */
+  .stButton > button, .stFormSubmitButton > button {{ min-height: 42px; }}
+  [data-testid="stSidebar"] {{ min-width: 264px; }}
 }}
 </style>
 """

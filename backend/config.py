@@ -106,6 +106,23 @@ class Settings:
     crm_max_attempts: int = 3
     crm_backoff_seconds: float = 0.5
 
+    # --- Email delivery (Module 3, SRS D-05) ---------------------------
+    # ``disabled`` keeps the honest "not configured" response. ``smtp`` sends
+    # real mail through the configured relay. ``file`` writes RFC-822 messages
+    # to ``email_outbox_dir`` so the full send path (headers, MIME, recording)
+    # can be exercised without external credentials.
+    email_delivery_mode: str = "disabled"  # disabled | smtp | file
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_from_name: str = "SalesGenie AI"
+    smtp_use_tls: bool = True
+    smtp_use_ssl: bool = False
+    smtp_timeout_seconds: float = 15.0
+    email_outbox_dir: str = "./email_outbox"
+
     # --- Limits ---------------------------------------------------------
     max_csv_bytes: int = 5_000_000
     max_csv_rows: int = 5000
@@ -130,6 +147,12 @@ class Settings:
             raise RuntimeError("CRM_TIMEOUT_SECONDS must be greater than 0.")
         if self.crm_backoff_seconds < 0:
             raise RuntimeError("CRM_BACKOFF_SECONDS must be zero or greater.")
+        if self.email_delivery_mode not in {"disabled", "smtp", "file"}:
+            raise RuntimeError(
+                "EMAIL_DELIVERY_MODE must be one of: disabled, smtp, file."
+            )
+        if self.smtp_timeout_seconds <= 0:
+            raise RuntimeError("SMTP_TIMEOUT_SECONDS must be greater than 0.")
 
 
 @lru_cache(maxsize=1)
@@ -164,6 +187,17 @@ def get_settings() -> Settings:
         crm_timeout_seconds=_float("CRM_TIMEOUT_SECONDS", 10.0),
         crm_max_attempts=_int("CRM_MAX_ATTEMPTS", 3),
         crm_backoff_seconds=_float("CRM_BACKOFF_SECONDS", 0.5),
+        email_delivery_mode=_str("EMAIL_DELIVERY_MODE", "disabled").lower(),
+        smtp_host=_str("SMTP_HOST"),
+        smtp_port=_int("SMTP_PORT", 587),
+        smtp_username=_str("SMTP_USERNAME"),
+        smtp_password=_str("SMTP_PASSWORD"),
+        smtp_from=_str("SMTP_FROM"),
+        smtp_from_name=_str("SMTP_FROM_NAME", "SalesGenie AI"),
+        smtp_use_tls=_bool("SMTP_USE_TLS", True),
+        smtp_use_ssl=_bool("SMTP_USE_SSL", False),
+        smtp_timeout_seconds=_float("SMTP_TIMEOUT_SECONDS", 15.0),
+        email_outbox_dir=_str("EMAIL_OUTBOX_DIR", "./email_outbox"),
         max_csv_bytes=_int("MAX_CSV_BYTES", 5_000_000),
         max_csv_rows=_int("MAX_CSV_ROWS", 5000),
         default_page_size=_int("DEFAULT_PAGE_SIZE", 50),

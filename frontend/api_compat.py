@@ -103,11 +103,35 @@ def has_token() -> bool:
     return bool(_TOKEN)
 
 
+def get_token() -> str | None:
+    """Return the current bearer token so a caller can keep it per session."""
+    return _TOKEN
+
+
+def set_token(token: str | None) -> None:
+    """Install a previously obtained token (for example from ``st.session_state``)."""
+    global _TOKEN
+    _TOKEN = token or None
+
+
+#: When the Streamlit UI is the caller we disable the silent environment login so
+#: the sign-in form is always shown.  CLI gates keep it enabled.
+_ALLOW_ENV_AUTO_LOGIN = True
+
+
+def set_env_auto_login(enabled: bool) -> None:
+    """Enable or disable the automatic login from ``SALES_GENIE_BACKEND_*``."""
+    global _ALLOW_ENV_AUTO_LOGIN
+    _ALLOW_ENV_AUTO_LOGIN = bool(enabled)
+
+
 def _token(base_url: str, timeout: float) -> str | None:
     """Bearer token from the environment, or a one-off login."""
     global _TOKEN
     if _TOKEN:
         return _TOKEN
+    if not _ALLOW_ENV_AUTO_LOGIN:
+        return None
 
     configured = os.getenv("SALES_GENIE_BACKEND_TOKEN", "").strip()
     if configured:
@@ -430,8 +454,7 @@ def normalise_analytics(raw: dict[str, Any], leads: list[dict[str, Any]]) -> dic
         "warm_leads": bands.get("45-69", 0),
         "cold_leads": bands.get("0-44", 0),
         "emails_generated": raw.get("outreach_activity", 0),
-        # No delivery transport exists (SRS D-05), so nothing has been sent.
-        "emails_sent": 0,
+        "emails_sent": raw.get("sent_campaigns", 0),
         "calls_done": raw.get("interactions_logged", 0),
         "conversion_rate": round(conversion * 100, 1) if conversion is not None else 0.0,
         "conversion_rate_defined": conversion is not None,
@@ -531,6 +554,9 @@ def api_get(
 
     if path.rstrip("/") in ("/health",):
         return _request("GET", base, "/health", params=params, timeout=timeout)
+
+    if re.fullmatch(r"/outreach/delivery-status/?", path):
+        return _request("GET", base, "/api/v1/outreach/delivery-status", timeout=timeout)
 
     if re.fullmatch(r"/leads/?", path):
         query = {"page_size": 500}
@@ -736,11 +762,33 @@ def api_post(
         return (True, normalise_draft(data)) if ok else (ok, data)
 
     if re.fullmatch(r"/outreach/send-email/?", path):
-        ok, data = _request("POST", base, "/api/v1/outreach/send", timeout=timeout)
+        body = dict(json_data or {})
+        payload = {
+            "lead_id": body.get("lead_id"),
+            "recipient_email": body.get("recipient_email"),
+            "subject": body.get("subject"),
+            "body": body.get("body"),
+        }
+        if body.get("campaign_id"):
+            payload["campaign_id"] = body["campaign_id"]
+        ok, data = _request(
+            "POST", base, "/api/v1/outreach/send", json_data=payload, timeout=timeout
+        )
         if ok:
-            return True, {"configured": False, "success": False, "message": "Unexpected response."}
-        message = data.get("message") or data.get("error") or "E-mail delivery is not configured."
-        return False, {"configured": False, "success": False, "message": message, **data}
+            return True, {
+                "configured": True,
+                "success": bool(data.get("success", True)),
+                "message": data.get("message", "E-mail sent."),
+                **data,
+            }
+        status = data.get("status_code")
+        message = data.get("message") or data.get("error") or "E-mail delivery failed."
+        return False, {
+            "configured": status != 503,
+            "success": False,
+            "message": message,
+            **data,
+        }
 
     if re.fullmatch(r"/conversations/summarize/?", path):
         ok, data = _request(

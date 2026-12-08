@@ -31,7 +31,9 @@ from theme import esc  # noqa: E402
 st.set_page_config(
     page_title="SalesGenie AI - Sales Intelligence",
     layout="wide",
-    initial_sidebar_state="expanded",
+    # ``auto`` keeps the navigation open on desktop and collapsed on phones so
+    # the overlay does not cover the whole mobile viewport.
+    initial_sidebar_state="auto",
 )
 st.markdown(theme.css(), unsafe_allow_html=True)
 
@@ -91,10 +93,18 @@ DEFAULTS = {
     "draft_checked": {},
     "draft_lead_id": None,
     "signed_out": False,
+    #: Bearer token for this browser session.  Kept in Streamlit session state
+    #: rather than a module global so two sessions cannot share a login.
+    "auth_token": None,
 }
 for _key, _value in DEFAULTS.items():
     if _key not in st.session_state:
         st.session_state[_key] = _value.copy() if isinstance(_value, (list, dict)) else _value
+
+# The UI always authenticates through the sign-in form rather than silently
+# logging in from environment credentials; the token is restored per session.
+api_compat.set_env_auto_login(False)
+api_compat.set_token(st.session_state.get("auth_token"))
 
 
 # ---------------------------------------------------------------------------
@@ -358,6 +368,7 @@ def render_login() -> None:
                 st.session_state.backend_url, email.strip(), password
             )
             if ok:
+                st.session_state.auth_token = api_compat.get_token()
                 st.session_state.signed_out = False
                 st.session_state.pop("user", None)
                 for key in ("leads_cache", "insights_cache", "scores_cache"):
@@ -366,17 +377,33 @@ def render_login() -> None:
             else:
                 theme.error_note(message)
         st.caption(
-            "Local demos can also start the API with AUTH_ENABLED=false; "
-            "the app then opens without a sign-in."
+            "Accounts are issued by the backend administrator. Local demos can also "
+            "start the API with AUTH_ENABLED=false; the app then opens without a sign-in."
         )
 
 
-if st.session_state.signed_out:
+health_ok, health_payload = load_health()
+
+# The backend owns the authentication policy.  It is treated as required unless
+# it explicitly reports ``auth_enabled: false``.
+auth_required = True
+if health_ok and isinstance(health_payload, dict):
+    auth_required = bool(health_payload.get("auth_enabled", True))
+
+if auth_required and not st.session_state.get("auth_token"):
     render_login()
     st.stop()
 
-health_ok, health_payload = load_health()
 user = current_user() if health_ok else None
+
+if auth_required and user is None:
+    # The stored token is missing, expired or rejected: return to sign-in.
+    api_compat.clear_token()
+    st.session_state.auth_token = None
+    st.session_state.pop("user", None)
+    st.session_state.signed_out = True
+    render_login()
+    st.stop()
 
 # ---------------------------------------------------------------------------
 # Sidebar: brand, navigation, active prospect, connection, account
@@ -485,6 +512,7 @@ with st.sidebar:
 
     if st.button("Sign out", icon=":material/logout:", width="stretch"):
         api_compat.clear_token()
+        st.session_state.auth_token = None
         st.session_state.signed_out = True
         st.session_state.pop("user", None)
         st.rerun()
@@ -1417,9 +1445,12 @@ def page_outreach() -> None:
             record_sent = st.button("Record as sent", icon=":material/task_alt:", width="stretch")
         with action_three:
             send = st.button(
-                "Attempt dispatch", icon=":material/send:", width="stretch", disabled=not (subject and body)
+                "Send email", icon=":material/send:", width="stretch", disabled=not (subject and body)
             )
-            st.caption("Delivery is unavailable in this build (SRS D-05).")
+            st.caption(
+                "Sends through the configured delivery transport. If delivery is not "
+                "configured the app says so and transmits nothing."
+            )
 
         if save_draft or record_sent:
             if not body.strip():
@@ -1467,22 +1498,33 @@ def page_outreach() -> None:
                         st.rerun()
 
         if send:
-            if not lead.get("email"):
+            recipient = (lead.get("email") or "").strip()
+            if not recipient:
                 theme.error_note("This prospect has no email address on record.")
             else:
-                with st.spinner("Checking delivery configuration..."):
+                with st.spinner("Sending email..."):
                     ok, response = api_post(
                         "/outreach/send-email",
                         json_data={
                             "lead_id": lead_id,
-                            "recipient_email": lead.get("email"),
+                            "recipient_email": recipient,
                             "subject": subject,
                             "body": body,
+                            "campaign_id": st.session_state.email_draft_id,
                         },
-                        timeout=20,
+                        timeout=30,
                     )
-                message = response.get("message") or "E-mail delivery is not configured."
-                theme.warning_note(f"Not sent. {message}", "Delivery is not configured")
+                message = response.get("message") or "E-mail delivery failed."
+                if ok and response.get("success", True):
+                    theme.success_note(message)
+                    if response.get("campaign_id"):
+                        st.session_state.email_status = "sent"
+                    st.session_state.outreach_flash = message
+                    st.toast("E-mail sent.")
+                elif response.get("configured"):
+                    theme.error_note(f"Delivery failed. {message}")
+                else:
+                    theme.warning_note(f"Not sent. {message}", "Delivery is not configured")
 
 
 def page_conversations() -> None:
@@ -2096,6 +2138,29 @@ PAGES = {
     "conversations": page_conversations,
     "analytics": page_analytics,
 }
+
+# Narrow screens hide the sidebar and Streamlit's collapsed-sidebar control has
+# no visible hit area at phone widths.  This selector is the mobile navigation;
+# CSS hides it again from 641px upwards, where the sidebar is always available.
+_MOBILE_KEYS = [key for key, _label, _icon in NAV]
+_MOBILE_LABELS = {key: label for key, label, _icon in NAV}
+# Keep the selector in step only when the page changed elsewhere (a sidebar
+# click on desktop).  Comparing against the widget's own value would undo the
+# user's selection on the rerun it triggers.
+if st.session_state.get("_nav_synced") != st.session_state.nav:
+    st.session_state["_nav_synced"] = st.session_state.nav
+    st.session_state.mobile_page = st.session_state.nav
+with st.container(key="mobile_nav"):
+    _mobile_choice = st.selectbox(
+        "Page",
+        _MOBILE_KEYS,
+        format_func=lambda key: _MOBILE_LABELS[key],
+        label_visibility="collapsed",
+        key="mobile_page",
+    )
+if _mobile_choice != st.session_state.nav:
+    st.session_state.nav = _mobile_choice
+    st.rerun()
 
 PAGES.get(st.session_state.nav, page_overview)()
 

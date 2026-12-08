@@ -28,7 +28,7 @@ canonical API, with the outreach and intelligence controls re-applied.
 | JWT authentication, RBAC (`admin`/`manager`/`rep`/`viewer`) | Implemented, tested | `tests/test_api_auth.py` |
 | Company analysis / lead intelligence | Implemented; default AI package (external) | `tests/test_api_ai.py`, `tests/test_merge_integration.py` |
 | Outreach generation + draft persistence + prompt controls | Implemented, tested; generate/refresh, edit, copy, save and record-as-sent in the UI | `tests/test_api_ai.py`, `tests/test_frontend_compat.py` |
-| Email delivery | **Not implemented** - returns `501` by design (SRS D-05) | `POST /api/v1/outreach/send` |
+| Email delivery | Implemented: opt-in SMTP transport, `file` outbox for offline verification, and an honest `disabled` default that refuses with `503` (SRS D-05) | `backend/services/mailer.py`, `POST /api/v1/outreach/send`, `tests/test_mailer.py` |
 | Lead scoring + explainable factors | Implemented; AI package maps 8 factors onto the 4 SRS dimensions | `tests/test_merge_integration.py`, `tests/test_api_ai.py` |
 | Calibrated conversion probability | **Not implemented** - returns `null` | `lead_scores.conversion_probability` |
 | Conversation summaries | Implemented; default AI package, heuristic fallback; stored in `sales_interactions` | `tests/test_api_ai.py` |
@@ -351,8 +351,11 @@ and compared object by object: identical 110 columns, 6 foreign keys and 31 inde
 
 ## 10. Known limitations
 
-1. **No email delivery.** `POST /outreach/send` returns `501`. Drafts can be generated, edited and
-   marked as sent manually.
+1. **Email delivery needs a transport.** It is disabled by default; `POST /outreach/send` then
+   refuses with `503` and sends nothing. Set `EMAIL_DELIVERY_MODE=smtp` with `SMTP_*` credentials
+   for real delivery, or `EMAIL_DELIVERY_MODE=file` to write `.eml` messages to
+   `EMAIL_OUTBOX_DIR` for offline verification. The SMTP conversation was verified against a
+   local sink, not a real external inbox, because no SMTP credentials were available.
 2. **No calibrated conversion model.** `conversion_probability` is `NULL` for every score,
    including the default external/rule-based path. The returned `probability_band` is explicitly
    labelled uncalibrated and the UI prints "No calibrated model configured".

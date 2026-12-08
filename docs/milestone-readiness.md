@@ -96,7 +96,7 @@ Suggested demo script (10 minutes):
 
 | Feature | Current behaviour | SRS reference |
 |---|---|---|
-| Email delivery | `POST /outreach/send` -> `501` | D-05 |
+| Real-inbox email delivery | Implemented transport; `disabled` default refuses with `503`; `file` and local-SMTP-sink paths verified, a real inbox needs operator SMTP credentials | D-05 resolved |
 | Calibrated conversion probability | `conversion_probability = null`; uncalibrated band | FR-041, D-10 |
 | Pipeline value, response time, sales cycle | `null` + `pending_definition = true` | FR-046..FR-053, D-10 |
 | Live CRM sync | Opt-in transport (`CRM_LIVE_ENABLED=true` + credentials); otherwise `501`; `"simulate": true` runs a labelled simulator and writes audit rows | D-06 |
@@ -134,7 +134,7 @@ This snapshot is intentionally conservative; the detailed requirement text remai
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
 | Reviewer expects a working UI | Low | Low | Open `http://127.0.0.1:8501` from the Compose stack; the scoring path and Conversations page are browser-verified, a full human acceptance pass is pending |
-| Reviewer expects AI-generated email to be sent | Medium | Medium | Show the `501` and the SRS D-05 rationale |
+| Reviewer expects AI-generated email to reach a real inbox | Medium | Medium | Show `EMAIL_DELIVERY_MODE=file` or a local SMTP sink, and state plainly that a real inbox needs SMTP credentials; `disabled` returns `503` |
 | Reviewer expects a trained model / accuracy | Medium | High | Show the heuristic methodology note; the UI shows the engine name, not an accuracy figure |
 | Docker build fails on the review machine | Low | Medium | The stack was built and run here; rebuild before the review |
 | External AI path fails after merge | Low | Medium | Run `scripts/check_ai_integration.py` before merging; it must print 6/6 |

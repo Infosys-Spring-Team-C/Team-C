@@ -71,10 +71,10 @@ None of these is a hidden failure.
 | FR-021 | Refresh/regenerate for a new variant | M3 | TC-M3-004 | No test asserts a differing variant | NOT RUN |
 | FR-022 | Edit a generated outreach | M3 | TC-M3-005 | `test_outreach_draft_can_be_edited_and_marked_sent`, UAT-12 | PASS |
 | FR-023 | Copy outreach to the clipboard | M3 | TC-M3-006 | UI concern; clipboard not exercised | BLOCKED |
-| FR-024 | Provide a send action | M3 | TC-M3-007 | `test_outreach_send_never_sends_and_reports_501`, UAT-13 | PASS (per AC-015) |
+| FR-024 | Provide a send action | M3 | TC-M3-007, TC-M3-010 | `test_outreach_send_delivers_in_file_mode_and_records_campaign`, `::test_outreach_send_refuses_when_delivery_is_disabled`, `tests/test_mailer.py`, browser send 8 Dec 2026 | PASS - `file` + local SMTP sink; real inbox awaits SMTP credentials |
 | FR-025 | Store outreach campaigns | M3 | TC-M3-001, TC-M3-008 | `test_outreach_generation_persists_a_draft` | PASS |
 | FR-026 | Retrieve outreach history | M3 | TC-M3-008 | UAT-12 history read-back | PASS |
-| FR-027 | Outreach UI exposes generate/refresh/edit/copy/send | M3 | TC-M3-006 | UI exists; walkthrough pending | BLOCKED |
+| FR-027 | Outreach UI exposes generate/refresh/edit/copy/send | M3 | TC-M3-006, TC-E2E-004 | UI exists; send and mobile navigation exercised in a browser 8 Dec 2026 | PARTIAL - generate/edit/copy walkthrough still pending |
 | FR-028 | Produce a lead score | M4 | TC-M4-001 | `test_score_is_bounded_deterministic_and_explainable` | PASS |
 | FR-029 | Produce a conversion-probability estimate | M4 | TC-M4-002 | `test_heuristic_never_returns_a_calibrated_probability` - returns `null` | PARTIAL |
 | FR-030 | Score on engagement, fit, intent, decision readiness | M4 | TC-M4-003 | `test_score_factor_bounds_are_validated`, UAT-14 | PASS |
@@ -122,7 +122,7 @@ None of these is a hidden failure.
 | AC-012 | Changing inputs changes the output | TC-M3-003 | PASS |
 | AC-013 | Refresh yields a new variant; edit and copy work | TC-M3-004, TC-M3-005, TC-M3-006 | PARTIAL - edit verified; refresh not asserted; copy blocked |
 | AC-014 | Campaigns stored and retrievable per lead | TC-M3-008 | PASS |
-| AC-015 | Send works or is visibly marked unavailable | TC-M3-007 | PASS |
+| AC-015 | Send works or is visibly marked unavailable | TC-M3-007, TC-M3-010 | PASS - delivers in `file` mode and over SMTP; `disabled` mode refuses with `503` |
 | AC-016 | Score and probability produced within the agreed scale | TC-M4-001, TC-M4-002 | PARTIAL - score yes, probability withheld |
 | AC-017 | All four factors considered | TC-M4-003 | PASS |
 | AC-018 | Scores stored and retrievable | TC-M4-004 | PASS |

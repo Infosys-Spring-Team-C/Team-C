@@ -186,7 +186,12 @@ st.text_area("Body", value=draft["body"])
 ```
 
 The draft is already persisted. Editing it should `PATCH /outreach/campaigns/{id}`. "Mark sent"
-calls the `mark-sent` endpoint; it records the action and does not send e-mail.
+calls the `mark-sent` endpoint; it records the action and does not send e-mail. To transmit the
+message, `POST /outreach/send` with `lead_id`, `recipient_email`, `subject`, `body` and the
+optional `campaign_id`. It returns `200` when the configured transport accepts the message,
+`503 email_transport_not_configured` when delivery is disabled (the default), and
+`502 email_send_failed` when the relay rejects it. `GET /outreach/delivery-status` reports the
+mode without exposing secrets.
 
 ### Score a lead
 
@@ -252,7 +257,9 @@ Always read `detail` and `code`; do not parse tracebacks or assume a `message` k
    `missing_or_uncertain`.
 5. **Demo data must be labelled.** If you add sample data for a demo, label it in the UI and do not
    seed it into a shared database silently.
-6. **No e-mail sending.** Do not imply the app sent anything. `mark-sent` is a manual record.
+6. **Never imply a send that did not happen.** `mark-sent` is a manual record. Only
+   `POST /outreach/send` transmits e-mail, and the UI must surface the `503`/`502` message
+   unchanged when delivery is unconfigured or fails.
 
 ---
 

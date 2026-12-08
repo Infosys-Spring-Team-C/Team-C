@@ -1,12 +1,13 @@
 """AI outreach generation and campaign persistence (Module 3).
 
-Generation and sending are deliberately separate:
+Generation and sending remain separate operations:
 
 * ``POST /outreach/generate`` produces and stores a **draft**.
-* ``POST /outreach/send`` returns ``501`` because no email delivery provider is
-  configured (SRS D-05).  It never sends anything.
-* ``POST /outreach/campaigns/{id}/mark-sent`` records that the user sent the
-  message through an external tool; it does not transmit e-mail.
+* ``GET /outreach/delivery-status`` reports whether real delivery is configured.
+* ``POST /outreach/send`` delivers the message through the configured transport
+  (SMTP or the file outbox).  When no transport is configured it refuses with
+  ``503 email_transport_not_configured`` and sends nothing (SRS D-05).
+* ``POST /outreach/campaigns/{id}/mark-sent`` still records an external send.
 """
 from __future__ import annotations
 
@@ -16,12 +17,19 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.config import get_settings
 from backend.db import OutreachCampaign, get_db
 from backend.deps import Principal, get_current_user, require_writer
 from backend.errors import ApiError
 from backend.intelligence import IntelligenceError, get_engine
 from backend.routers._helpers import get_lead_or_404
-from backend.schemas import OutreachCampaignRead, OutreachDraftWrite, OutreachRequest
+from backend.schemas import (
+    OutreachCampaignRead,
+    OutreachDraftWrite,
+    OutreachRequest,
+    SendEmailRequest,
+)
+from backend.services import mailer
 from backend.services.leads import lead_to_dict
 
 router = APIRouter(tags=["outreach"])
@@ -158,14 +166,60 @@ def mark_sent(
     return OutreachCampaignRead.model_validate(campaign)
 
 
+@router.get("/api/v1/outreach/delivery-status")
+def delivery_status(_: Principal = Depends(get_current_user)) -> dict[str, Any]:
+    """Report the e-mail delivery configuration without exposing secrets."""
+    return mailer.delivery_status(get_settings())
+
+
 @router.post("/api/v1/outreach/send")
-def send_outreach(_: Principal = Depends(require_writer)) -> dict[str, Any]:
-    raise ApiError(
-        501,
-        "email_transport_not_configured",
-        "No e-mail delivery provider is configured. Outreach content can be generated, "
-        "edited and exported, but this build never sends e-mail. See SRS decision D-05.",
-    )
+def send_outreach(
+    body: SendEmailRequest,
+    _principal: Principal = Depends(require_writer),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    lead = get_lead_or_404(db, body.lead_id)
+    settings = get_settings()
+    status = mailer.delivery_status(settings)
+    if not status["configured"]:
+        raise ApiError(
+            503,
+            "email_transport_not_configured",
+            status["reason"],
+            {"configured": False, "mode": status["mode"]},
+        )
+
+    try:
+        result = mailer.send_email(
+            settings,
+            to=body.recipient_email,
+            subject=body.subject,
+            body=body.body,
+        )
+    except mailer.EmailDeliveryError as exc:
+        raise ApiError(
+            502,
+            "email_send_failed",
+            str(exc),
+            {"configured": True, "mode": status["mode"]},
+        ) from exc
+
+    campaign_id = body.campaign_id
+    if campaign_id is not None:
+        campaign = db.get(OutreachCampaign, campaign_id)
+        if campaign is not None and campaign.lead_id == lead.id:
+            campaign.status = "sent"
+            db.commit()
+            db.refresh(campaign)
+
+    return {
+        "configured": True,
+        "success": True,
+        "message": f"E-mail sent to {result['recipient']} via {result['provider']}.",
+        "campaign_id": campaign_id,
+        "status": "sent",
+        **result,
+    }
 
 
 @router.get("/api/v1/outreach/{lead_id}", response_model=list[OutreachCampaignRead], include_in_schema=False)

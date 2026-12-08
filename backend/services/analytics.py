@@ -220,6 +220,14 @@ def compute_analytics(db: Session, settings: Settings) -> AnalyticsResponse:
             value=average_sales_cycle, definition=SALES_CYCLE_DEFINITION
         ),
         outreach_activity=db.scalar(select(func.count()).select_from(OutreachCampaign)) or 0,
+        sent_campaigns=(
+            db.scalar(
+                select(func.count())
+                .select_from(OutreachCampaign)
+                .where(OutreachCampaign.status == "sent")
+            )
+            or 0
+        ),
         interactions_logged=db.scalar(select(func.count()).select_from(SalesInteraction)) or 0,
         pipeline_distribution=pipeline,
         lead_score_distribution=score_distribution,

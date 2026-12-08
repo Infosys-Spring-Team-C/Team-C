@@ -45,7 +45,7 @@ analytics, the API layer, and the integration points between them.
 | Excluded | Reason |
 |---|---|
 | Streamlit user interface | Not yet delivered by the frontend owner; backend contract is frozen and documented in [`../api-contract.md`](../api-contract.md) instead |
-| Real e-mail delivery | Provider unconfirmed (SRS D-05). Verified that the API refuses the action visibly |
+| Real-inbox e-mail delivery | Transport implemented and verified in `file` mode and against a local SMTP sink; a real inbox needs operator SMTP credentials (SRS D-05 resolved) |
 | Live Salesforce/HubSpot synchronisation | Credentials and sandbox unconfirmed (SRS D-06) |
 | Scoring accuracy against a labelled dataset | Metric and dataset undefined (SRS D-13) |
 | Performance benchmarking against the 5-second target | Measurement conditions undefined (SRS D-11) |

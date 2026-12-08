@@ -1,5 +1,27 @@
 # User Acceptance Test Results
 
+## Email delivery re-run - 8 December 2026
+
+**Executed:** 8 December 2026
+**Operator:** automated browser + API check (Playwright 1.65, Chromium 1228)
+**Target:** `http://127.0.0.1:8000` (API) and `http://127.0.0.1:8501` (UI)
+**Database:** SQLite `salesgenie.db` (11 leads)
+**Transport:** `EMAIL_DELIVERY_MODE=file`, plus a local SMTP sink on `127.0.0.1:2525`
+
+| ID | Workflow | Status | Observed |
+|---|---|---|---|
+| UAT-13a | Send from the UI (mobile viewport 390x844) | PASS | Draft #14 marked `status sent`; success note "E-mail sent to noah@vanguard.example via file-outbox."; a new `.eml` appeared in the outbox |
+| UAT-13b | Send through the API in `file` mode | PASS | `200`, campaign marked `sent`, valid RFC-822 message written, `analytics.sent_campaigns` incremented |
+| UAT-13c | SMTP transport | PASS (local sink) | A real SMTP conversation delivered the message to a local sink; no external inbox was used because no SMTP credentials were available |
+| UAT-13d | Delivery disabled | PASS | `503 email_transport_not_configured`; nothing written or transmitted |
+| UAT-13e | Transport failure | PASS | `502 email_send_failed` when the relay is unreachable |
+| UAT-26 | Mobile navigation and layout | PASS | All six pages reachable at 390x844; zero horizontal overflow; login enforced |
+
+**Not claimed:** delivery to a real external inbox. That requires operator SMTP credentials and
+has not been exercised.
+
+---
+
 ## Milestone 3 re-run - 17 November 2026
 
 **Executed:** 17 November 2026, 14:08 UTC

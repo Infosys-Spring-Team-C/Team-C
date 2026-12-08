@@ -33,7 +33,7 @@ E   ModuleNotFoundError: No module named 'ai'
 
 | Item | Behaviour |
 |---|---|
-| Email delivery | `POST /outreach/send` returns `501` (SRS D-05) |
+| Real-inbox email delivery | Transport implemented (`smtp`/`file`); the `disabled` default returns `503` and real delivery needs operator SMTP credentials |
 | Calibrated conversion probability | `conversion_probability` is `null`; the band is labelled uncalibrated |
 | Undefined KPIs | `pipeline_value`, `average_response_time_days`, `average_sales_cycle_days` are `null` with `pending_definition: true` (SRS D-10) |
 | Live CRM sync | Validated, dry-run preview, failures logged, transport returns `501` (SRS D-06) |

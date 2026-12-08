@@ -65,10 +65,14 @@ Optional request body: `{"product_service": str, "extra_context": str}`.
 | GET | `/outreach/campaigns/{campaign_id}` | any | `200` campaign | `404` | `test_outreach_missing_campaign_returns_404` |
 | PATCH | `/outreach/campaigns/{campaign_id}` | writer | `200` updated campaign | `404` | `test_outreach_draft_can_be_edited_and_marked_sent` |
 | POST | `/outreach/campaigns/{campaign_id}/mark-sent` | writer | `200` campaign | `404` | Same test |
-| POST | `/outreach/send` | writer | **`501 email_transport_not_configured`** by design (SRS D-05) | — | `test_outreach_send_never_sends_and_reports_501` |
+| GET | `/outreach/delivery-status` | any | `200` mode + `configured` + `reason`, no secrets | — | `test_delivery_status_is_forwarded` |
+| POST | `/outreach/send` | writer | `200` delivered; campaign marked `sent` when `campaign_id` is supplied | `404`, `422` invalid recipient/subject/body, `502 email_send_failed`, `503 email_transport_not_configured` when disabled | `test_outreach_send_refuses_when_delivery_is_disabled`, `test_outreach_send_requires_recipient_subject_and_body`, `test_outreach_send_delivers_in_file_mode_and_records_campaign`, `test_outreach_send_reports_smtp_failure_as_502`, `tests/test_mailer.py` |
 
-`501` is the expected, documented result. It is not a failure: the build must never claim
-to send e-mail when no provider is configured.
+`EMAIL_DELIVERY_MODE` selects the transport: `disabled` (default, refuses with `503` and sends
+nothing), `file` (writes a valid RFC-822 `.eml` to `EMAIL_OUTBOX_DIR` for offline verification),
+or `smtp` (real delivery through `SMTP_*`). The SMTP conversation was verified against a local
+SMTP sink. A real inbox delivery requires the user's SMTP credentials, which were not available
+in this environment; that step is explicitly not claimed as verified.
 
 ---
 

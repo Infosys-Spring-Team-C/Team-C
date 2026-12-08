@@ -137,7 +137,7 @@ Six product modules (names used consistently across all project documents):
 ### 6.2 Explicit exclusions
 
 - Native mobile applications.
-- Automated email delivery beyond the planned "send" action (provider unconfirmed — Decision D-05); until confirmed, send is UI-planned only.
+- Verified delivery to a real external inbox is not part of the default demo: it requires operator-supplied SMTP credentials. The transport is implemented (Decision D-05 resolved); the `disabled` default refuses visibly instead of pretending to send.
 - Verified production CRM integrations — credentials and API access are not confirmed (Decision D-06).
 - Custom-trained machine-learning models; scoring is planned to be model/LLM-based, not a trained in-house model.
 - Multi-tenant SaaS packaging, billing and licensing.
@@ -199,7 +199,7 @@ IDs FR-001 … FR-053 are stable. Owner column uses the confirmed team assignmen
 | FR-021 | The system shall support refreshing/regenerating outreach to produce a new variant. | Must |
 | FR-022 | The system shall allow the user to edit a generated outreach before use. | Must |
 | FR-023 | The system shall allow the user to copy outreach content to the clipboard. | Must |
-| FR-024 | The system shall provide a send action for outreach. **Planned only** — email delivery provider and actual send implementation are unconfirmed (Decision D-05); behavior is [TO BE CONFIRMED]. | Should |
+| FR-024 | The system shall provide a send action for outreach. Implemented with an opt-in delivery transport: `EMAIL_DELIVERY_MODE` selects `smtp`, `file` or `disabled` (default); an unconfigured transport refuses with `503` and sends nothing (Decision D-05 resolved). | Should |
 | FR-025 | The system shall store outreach campaigns. | Must |
 | FR-026 | The system shall retrieve outreach history for a lead/campaign. | Must |
 | FR-027 | The Outreach UI shall present generate, refresh, edit, copy and send actions to the user. | Must |
@@ -355,7 +355,7 @@ Additional entities (e.g., User/Account for authentication, import batch records
 
 ### UC-004 — Generate and manage outreach
 - **Primary actor:** Sales Representative
-- **Flow:** Select lead → set tone/length/type/goal/pain points/industry (FR-020) → generate (FR-019) → review → refresh if unsatisfied (FR-021) → edit (FR-022) → copy (FR-023) → send [planned, D-05] (FR-024) → campaign stored (FR-025) and retrievable (FR-026).
+- **Flow:** Select lead → set tone/length/type/goal/pain points/industry (FR-020) → generate (FR-019) → review → refresh if unsatisfied (FR-021) → edit (FR-022) → copy (FR-023) → send [opt-in transport, D-05] (FR-024) → campaign stored (FR-025) and retrievable (FR-026).
 - **FRs:** FR-019 … FR-027.
 
 ### UC-005 — Score a lead and act on the recommendation
@@ -545,7 +545,7 @@ Legend: Owner names are confirmed role assignments; test IDs reference `docs/tes
 | D-02 | Database schema/table design (8-table claim unverified) | Open | 8-table plan / verified entity-driven schema | Approve entity-driven schema from `docs/database-design.md` | Marri Sai Surekha |
 | D-03 | Navigation structure | Open | 4 tabs / 6 sidebar functions | Decide with the team before UAT scripts are finalized | Maheksaba Akbar Shaikh + Mohamed Isharak M |
 | D-04 | Authentication/authorization design (JWT/RBAC) | Open | JWT+RBAC / simpler session / none for v1.0 | Confirm JWT+RBAC only if implementable in time; otherwise document a v1.0 decision | M Doran |
-| D-05 | Email send integration | Open | Real provider / stubbed or disabled send | Ship with send disabled and clearly marked unless provider confirmed | M Doran + Mohamed Isharak M |
+| D-05 | Email send integration | Resolved (v1 implementation) | Opt-in SMTP transport plus `file` outbox; `disabled` default | Implemented with stdlib `smtplib`; the default refuses visibly, and real delivery is enabled with `EMAIL_DELIVERY_MODE=smtp` + `SMTP_*`. Real-inbox delivery still requires operator credentials | M Doran + Mohamed Isharak M |
 | D-06 | CRM (Salesforce/HubSpot) credentials & API access | Open | Sandbox access / planned-only | Confirm sandbox availability; else mark CRM sync as planned-only in v1.0 | Mohamed Isharak M |
 | D-07 | Module 2 service/API-layer ownership | Open | Assign M Doran / other | Propose M Doran (backend) for M2 service layer | Mohamed Isharak M |
 | D-08 | Module 6 analytics computation ownership | Open | Assign M Doran / frontend-computed | Propose backend KPI endpoints owned by M Doran; UI by Maheksaba | Mohamed Isharak M |

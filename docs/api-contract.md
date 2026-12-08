@@ -408,11 +408,79 @@ Generates content, persists a `draft` campaign, returns:
 
 `404 lead_not_found`; `422 validation_error`; `502 ai_failed`; `503 ai_unavailable`.
 
+### `GET /api/v1/outreach/delivery-status`
+
+Reports the configured delivery transport without exposing secrets:
+
+```json
+{
+  "mode": "smtp",
+  "configured": true,
+  "from_address": "sales@example.com",
+  "smtp_host": "smtp.example.com",
+  "smtp_port": 587,
+  "use_tls": true,
+  "use_ssl": false,
+  "reason": ""
+}
+```
+
+`mode` is one of `disabled`, `file`, `smtp`. `configured` is `true` only when the selected mode
+has everything it needs. `reason` explains a misconfiguration in user-safe language.
+
 ### `POST /api/v1/outreach/send`
 
-**Always returns `501 email_transport_not_configured`.** No e-mail transport exists in this build
-(SRS D-05). The endpoint exists so a future transport has a stable path, and so the frontend cannot
-mistake generation for delivery.
+Delivers the message through the configured transport (SRS D-05).
+
+Request (writer role required):
+
+```json
+{
+  "lead_id": 42,
+  "recipient_email": "dana@acme.test",
+  "subject": "Discovery follow-up",
+  "body": "Thanks for the call...",
+  "campaign_id": 9
+}
+```
+
+`campaign_id` is optional; when supplied and it belongs to the same lead, the campaign is marked
+`sent` after a successful delivery.
+
+`200`:
+
+```json
+{
+  "configured": true,
+  "success": true,
+  "message": "E-mail sent to dana@acme.test via smtp.",
+  "campaign_id": 9,
+  "status": "sent",
+  "mode": "smtp",
+  "provider": "smtp",
+  "message_id": "<...@salesgenie.local>",
+  "recipient": "dana@acme.test",
+  "location": "smtp.example.com",
+  "sent_at": "2026-12-08T10:00:00+00:00"
+}
+```
+
+Errors:
+
+| Status | Code | Meaning |
+| --- | --- | --- |
+| `404` | `lead_not_found` | The `lead_id` does not exist. |
+| `422` | `validation_error` | Missing/invalid recipient, subject or body. |
+| `502` | `email_send_failed` | The transport rejected the message (SMTP error). |
+| `503` | `email_transport_not_configured` | Delivery is `disabled`, or SMTP settings are incomplete. Nothing is transmitted. |
+
+Delivery modes are selected with `EMAIL_DELIVERY_MODE`:
+
+* `disabled` (default) - refuse with `503`; nothing is sent.
+* `smtp` - real delivery through `SMTP_HOST` / `SMTP_PORT` / `SMTP_USERNAME` /
+  `SMTP_PASSWORD` / `SMTP_FROM`.
+* `file` - write the RFC-822 message to `EMAIL_OUTBOX_DIR` as a `.eml` file. This exercises the
+  full send path for offline verification without external credentials.
 
 ### `GET /api/v1/leads/{lead_id}/outreach-drafts`
 
@@ -603,6 +671,7 @@ Persist a summary produced elsewhere (for example an edited summary):
   "average_response_time_days": {"value": 2.4, "definition": "Mean days from lead creation to the first logged sales interaction ... Definition approved under SRS D-10.", "pending_definition": false},
   "average_sales_cycle_days": {"value": 15.0, "definition": "Mean days from lead creation to the conversion timestamp ... Definition approved under SRS D-10.", "pending_definition": false},
   "outreach_activity": 9,
+  "sent_campaigns": 2,
   "interactions_logged": 3,
   "pipeline_distribution": [{"stage": "prospecting", "count": 5}, "... 7 stages"],
   "lead_score_distribution": [{"band": "0-44", "count": 2}, {"band": "45-69", "count": 4}, {"band": "70-100", "count": 3}],
@@ -623,6 +692,8 @@ Rules:
   unparseable values are excluded.
 * `average_response_time_days` uses the earliest `sales_interactions.interaction_date` per lead.
 * `average_sales_cycle_days` uses `leads.converted_at`, set when a lead moves to `converted`.
+* `sent_campaigns` counts outreach campaigns with `status = "sent"`, including those delivered by
+  `POST /api/v1/outreach/send`.
 
 ### `POST /api/v1/analytics/insights`
 
