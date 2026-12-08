@@ -1,0 +1,56 @@
+Self-service registration + full module walkthrough - live API
+=============================================================
+Date:        8 December 2026
+Prepared by: Mohamed Isharak M - QA / Test Engineer
+Build:       main @ a2440b5 (registration + TC-SEC-007 alignment)
+Target:      http://127.0.0.1:8010 - isolated API, fresh SQLite database
+            (qa_register_e2e.db via backend.cli init-db), zero pre-existing users.
+Transport:   EMAIL_DELIVERY_MODE=file, EMAIL_OUTBOX_DIR=<temp outbox>
+AI:          SALES_GENIE_AI_BACKEND=heuristic, SALES_GENIE_LLM_PROVIDER=mock
+Database:    sqlite - fresh file created for this run
+
+Checks: 37 - 37 passed, 0 failed (qa_registration_e2e.py)
+
+Registration:
+- GET /api/v1/health -> registration_enabled: true, auth_enabled: true.
+- POST /api/v1/auth/register with an invalid e-mail -> 422.
+- POST /api/v1/auth/register with a short password -> 422.
+- POST /api/v1/auth/register -> 201, token_type bearer, expires_in 7200; the caller
+  is signed in (auto sign-in contract).
+- GET /api/v1/auth/me -> e-mail lower-cased, full name stored, role rep.
+- POST /api/v1/auth/register with the same e-mail -> 409 user_exists.
+- POST /api/v1/auth/register with an explicit admin role -> 201; the account is created
+  with role rep (the server ignores client-supplied roles).
+
+Authentication:
+- POST /api/v1/auth/token -> 200 for the newly registered account; unauthenticated
+  requests to protected endpoints -> 401.
+
+Prospect workflow (all with the newly registered rep account):
+- POST /api/v1/leads -> 201 (stage normalised to qualified).
+- GET /api/v1/leads -> bare array -> created lead present.
+- GET /api/v1/leads/{id} -> 200.
+- PATCH /api/v1/leads/{id} -> 200 (update persisted).
+- GET /api/v1/leads?query=... -> search returns the prospect.
+- POST /api/v1/leads/{id}/insights -> 200; GET insights -> 200.
+- POST /api/v1/leads/{id}/scores -> 200; GET latest -> 200.
+- POST /api/v1/outreach/generate -> 200 (subject + body generated).
+- POST /api/v1/leads/{id}/outreach-drafts -> 201; GET drafts -> list.
+- POST /api/v1/outreach/send -> 200 via file transport; campaign status sent; analytics
+  sent_campaigns incremented; a new .eml file appeared in the outbox.
+- POST /api/v1/conversations/summarize -> 200; POST save -> 201; GET list -> 200.
+- GET /api/v1/analytics -> sent_campaigns advanced after the send.
+- GET /api/v1/follow-ups -> 200.
+- GET /api/v1/recommendations/{id} -> 200.
+- POST /api/v1/analytics/insights -> 200.
+- GET /api/v1/crm/status, /crm/providers -> 200.
+- POST /api/v1/crm/sync/preview -> 200.
+- POST /api/v1/crm/sync with simulate -> 200 (simulated, no vendor call).
+- GET /api/v1/crm/sync-logs -> 200.
+- RBAC: rep cannot DELETE a prospect (403); rep cannot create users (403).
+
+Final result: 37 passed, 0 failed.
+
+Not claimed: real SMTP inbox delivery (operator credentials required), live CRM
+synchronisation against a real Salesforce/HubSpot org, and a calibrated conversion
+probability. Those remain documented limitations.

@@ -132,6 +132,127 @@ def test_new_user_can_authenticate(client, admin):
     assert response.status_code == 200
 
 
+def test_public_registration_creates_a_rep_and_signs_in(client):
+    response = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "self.signup@test.local",
+            "full_name": "Self Signup",
+            "password": "signup-password",
+        },
+    )
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["token_type"] == "bearer"
+    assert body["expires_in"] > 0
+
+    me = client.get(
+        "/api/v1/auth/me", headers={"Authorization": f"Bearer {body['access_token']}"}
+    )
+    assert me.status_code == 200
+    assert me.json()["email"] == "self.signup@test.local"
+    assert me.json()["full_name"] == "Self Signup"
+    assert me.json()["role"] == "rep"
+
+    login = client.post(
+        "/api/v1/auth/token",
+        data={"username": "self.signup@test.local", "password": "signup-password"},
+    )
+    assert login.status_code == 200
+
+
+def test_registration_normalises_email_and_rejects_duplicates(client):
+    first = client.post(
+        "/api/v1/auth/register",
+        json={"email": "  Mixed.Case@TEST.local ", "password": "signup-password"},
+    )
+    assert first.status_code == 201, first.text
+
+    duplicate = client.post(
+        "/api/v1/auth/register",
+        json={"email": "mixed.case@test.local", "password": "signup-password"},
+    )
+    assert duplicate.status_code == 409
+    assert duplicate.json()["code"] == "user_exists"
+
+
+def test_registration_cannot_choose_a_privileged_role(client):
+    response = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "sneaky@test.local",
+            "password": "signup-password",
+            "role": "admin",
+        },
+    )
+    assert response.status_code == 201, response.text
+    me = client.get(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {response.json()['access_token']}"},
+    )
+    assert me.json()["role"] == "rep"
+
+
+def test_registration_validates_email_and_password(client):
+    bad_email = client.post(
+        "/api/v1/auth/register",
+        json={"email": "not-an-email", "password": "signup-password"},
+    )
+    assert bad_email.status_code == 422
+
+    short = client.post(
+        "/api/v1/auth/register",
+        json={"email": "short@test.local", "password": "short"},
+    )
+    assert short.status_code == 422
+
+    blank = client.post(
+        "/api/v1/auth/register",
+        json={"email": "blank@test.local", "password": "        "},
+    )
+    assert blank.status_code == 422
+
+
+def test_registration_can_be_disabled(client, monkeypatch):
+    from dataclasses import replace
+
+    from backend.routers import auth as auth_router
+
+    settings = get_settings()
+    monkeypatch.setattr(
+        auth_router, "get_settings", lambda: replace(settings, allow_registration=False)
+    )
+    response = client.post(
+        "/api/v1/auth/register",
+        json={"email": "closed@test.local", "password": "signup-password"},
+    )
+    assert response.status_code == 403
+    assert response.json()["code"] == "registration_disabled"
+
+
+def test_registration_is_refused_when_auth_is_disabled(client, monkeypatch):
+    from dataclasses import replace
+
+    from backend.routers import auth as auth_router
+
+    settings = get_settings()
+    monkeypatch.setattr(
+        auth_router, "get_settings", lambda: replace(settings, auth_enabled=False)
+    )
+    response = client.post(
+        "/api/v1/auth/register",
+        json={"email": "off@test.local", "password": "signup-password"},
+    )
+    assert response.status_code == 400
+    assert response.json()["code"] == "auth_disabled"
+
+
+def test_health_reports_registration_enabled(client):
+    health = client.get("/api/v1/health")
+    assert health.status_code == 200
+    assert health.json()["registration_enabled"] is True
+
+
 def test_admin_can_deactivate_and_change_role(client, admin, rep, seeded_users):
     users = client.get("/api/v1/auth/users", headers=admin).json()
     target = next(item for item in users if item["email"] == "rep@test.local")

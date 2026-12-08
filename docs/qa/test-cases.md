@@ -148,6 +148,7 @@ references use `file::test_name` and can be run directly with `pytest`.
 | TC-SEC-004 | RBAC: viewer cannot write, non-admin cannot administer users, inactive users cannot log in | API + UAT | NFR-005 | `test_api_leads.py::test_viewer_cannot_create_leads`, `test_api_auth.py::test_admin_can_create_user_and_non_admin_cannot`, `::test_inactive_user_cannot_authenticate`, UAT-20 | PASS |
 | TC-SEC-005 | No secrets are committed; only placeholders exist | Manual | NFR-005 | Inspection of `.env.example` and the tracked file list | PASS |
 | TC-SEC-006 | The Streamlit UI always shows a sign-in form and never silently logs in from environment credentials; the bearer token is scoped to the browser session | Frontend + browser | NFR-005 | `test_frontend_compat.py::test_session_token_helpers_roundtrip`, `::test_env_auto_login_can_be_disabled`, browser login (8 Dec 2026) | PASS |
+| TC-SEC-007 | Self-service registration creates a `rep` account, signs it in, rejects duplicates/invalid input and cannot grant a privileged role; it can be disabled | API + Frontend | NFR-005 | `test_api_auth.py::test_public_registration_creates_a_rep_and_signs_in`, `::test_registration_normalises_email_and_rejects_duplicates`, `::test_registration_cannot_choose_a_privileged_role`, `::test_registration_validates_email_and_password`, `::test_registration_can_be_disabled`, `test_frontend_compat.py::test_register_posts_details_stores_token_and_never_sends_a_role` | PASS |
 
 ---
 
@@ -176,7 +177,7 @@ references use `file::test_name` and can be run directly with `pytest`.
 |---|---|---|---|---|---|
 | TC-E2E-001 | Full workflow against a live server and real database: create, import, analyse, generate, score, summarise, sync, dashboard, delete | E2E | AC-001 to AC-030 | `scripts/qa_uat.py` - 25 workflows | PASS - 25 passed, 0 partial (17 Nov 2026, SQLite) |
 | TC-E2E-002 | Data survives an application restart | E2E | FR-009, AC-001 | Not implemented | NOT RUN |
-| TC-E2E-003 | A user completes the workflow through the Streamlit UI | E2E | NFR-003 | Not executable | BLOCKED - login, navigation and e-mail send walked through in a browser on 8 Dec 2026; the full create/import/analyse/sync workflow is still pending |
+| TC-E2E-003 | A user completes the workflow through the Streamlit UI | E2E | NFR-003 | `scripts/qa_uat.py` + Playwright (`register_check.js`, `ui_flow_check.js`) - 9 UI steps | PASS - registration, prospect creation, analysis, scoring, outreach generation, e-mail send, conversation summary, CRM sync, analytics all executed through the UI on 8 Dec 2026; `scripts/qa_uat.py` full workflow remains the 25-workflow pass for the API-level flow |
 | TC-E2E-004 | The UI is usable at a phone viewport (390x844): every page reachable, readable and free of horizontal overflow | Frontend + browser | NFR-003 | Playwright at 390x844 (8 Dec 2026) | PASS - all six pages, zero overflow; mobile page selector replaces the collapsed sidebar |
 
 ---
@@ -185,9 +186,9 @@ references use `file::test_name` and can be run directly with `pytest`.
 
 | Verdict | Count |
 |---|---|
-| PASS | 72 |
+| PASS | 73 |
 | PARTIAL | 2 |
-| BLOCKED | 2 |
+| BLOCKED | 1 |
 | NOT RUN | 8 |
 | FAIL | 0 |
 | **Total** | **84** |

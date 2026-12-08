@@ -514,13 +514,56 @@ def retry_sync(
         raise ApiError(404, "sync_log_not_found", f"Sync log {log_id} was not found.")
     if log.status == "success":
         raise ApiError(409, "already_succeeded", "Successful CRM operations cannot be retried.")
-    log.attempt_count += 1
-    log.status = "failed"
-    log.error_message = "Retry unavailable: CRM adapter transport is not configured."
+
+    transport = transport_for(log.provider)
+    lead = db.get(Lead, log.lead_id) if log.lead_id is not None else None
+    if transport is None or lead is None:
+        log.attempt_count += 1
+        log.status = "failed"
+        log.error_message = (
+            "Retry unavailable: CRM adapter transport is not configured."
+            if transport is None
+            else f"Retry unavailable: Lead {log.lead_id} was not found."
+        )
+        db.commit()
+        return {
+            "id": log.id,
+            "status": log.status,
+            "attempt_count": log.attempt_count,
+            "error_message": log.error_message,
+        }
+
+    record_type = log.entity_type or ACTION_TO_RECORD_TYPE.get(log.operation, "contact")
+    payload = build_standardized_payload(lead, log.operation)
+    try:
+        result = send_with_retry(transport, record_type, payload)
+    except CRMTransportError as exc:
+        log.attempt_count += max(1, int(exc.attempts or 1))
+        log.status = "failed"
+        log.error_message = str(exc)[:2000]
+        log.response_metadata = {
+            "mode": "live",
+            "status": "failed",
+            "http_status": exc.status_code,
+            "attempts": log.attempt_count,
+        }
+    else:
+        log.attempt_count += max(1, int(result.get("attempts") or 1))
+        log.status = "success"
+        log.external_record_id = str(result.get("external_record_id") or "")
+        log.error_message = ""
+        log.response_metadata = {
+            "mode": "live",
+            "status": "success",
+            "http_status": result.get("http_status"),
+            "attempts": log.attempt_count,
+        }
+
     db.commit()
     return {
         "id": log.id,
         "status": log.status,
         "attempt_count": log.attempt_count,
+        "external_record_id": log.external_record_id,
         "error_message": log.error_message,
     }

@@ -73,8 +73,9 @@ Unique work merged and adapted:
   columns (`lifecycle_stage`, `annual_revenue`, `owner_id`).
 - `POST /api/v1/crm/sync` accepts `"simulate": true`, persists a `CRMSyncLog` with
   `mode=simulated`, returns per-lead records, and explicitly states that no CRM
-  request was made. The default request without `simulate` remains `501`
-  (`crm_not_configured`), preserving SRS D-06.
+  request was made. The default request without `simulate` is refused with
+  `501 crm_not_configured` (`CRM_LIVE_ENABLED=true` plus provider credentials are
+  required for a live dispatch), preserving SRS D-06.
 - `GET /api/v1/crm/status` reports connectivity `simulated`, recent sync counts and
   failure rate.
 
@@ -98,7 +99,9 @@ Kept Mahek's Streamlit UI. Integration work added in `frontend/`:
 - Removed the fabricated default score of `75`; an unscored lead now shows
   **Not scored** and strategy copy that refuses to invent priority.
 - Save Draft (create or patch) and Record as Sent (status only, no transmission).
-- Copy block retained; dispatch attempts truthfully report the `501`.
+- Copy block retained; dispatch attempts truthfully report the outcome
+  (`503 email_transport_not_configured` when no transport is set, `502 email_send_failed`
+  when the configured transport fails).
 - Sidebar and hero show the actual AI engine/provider/model and warn when the mock
   provider is in use.
 
@@ -157,8 +160,10 @@ Updated coverage in `tests/test_external_adapter.py`:
 ## 5. Known gaps carried forward
 
 1. Live OpenAI/Gemini calls remain unverified. The mock path is complete and labelled.
-2. Email delivery is still `501` by design.
+2. Email delivery is opt-in: `EMAIL_DELIVERY_MODE=disabled|smtp|file` (default `disabled`);
+   with `file` a `.eml` is written locally and a real inbox still needs operator SMTP
+   credentials.
 3. `conversion_probability` is still `null`; no calibrated model exists.
-4. CRM transport is simulated only.
+4. CRM transport is simulated unless `CRM_LIVE_ENABLED=true` with real credentials.
 5. The consolidation is uncommitted. Push it with contributor authorship before
    presenting commit history as evidence.

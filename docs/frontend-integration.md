@@ -86,7 +86,7 @@ clear "your role cannot perform this action" message.
 
 | UI page | Endpoints | Notes |
 |---|---|---|
-| Login | `POST /auth/token`, `GET /auth/me` | Show role from `/auth/me` |
+| Login | `POST /auth/token`, `POST /auth/register`, `GET /auth/me` | Show the role from `/auth/me`; hide self-registration when `registration_enabled` is false in `/health` |
 | Dashboard | `GET /analytics`, `GET /follow-ups` | `null` metrics mean "not defined", not zero |
 | Lead Management | `GET/POST /leads`, `GET/PATCH/DELETE /leads/{id}`, `POST /leads/import`, `POST /leads/duplicate-check` | Use headers for pagination |
 | Lead Intelligence | `POST/GET /leads/{id}/insights` | Call POST with no body; do not send AI output |

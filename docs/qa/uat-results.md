@@ -1,5 +1,55 @@
 # User Acceptance Test Results
 
+## Self-service registration and end-to-end workflow - 8 December 2026
+
+**Executed:** 8 December 2026
+**Operator:** Mohamed Isharak M - QA / Test Engineer (automated API + Playwright browser checks)
+**Build:** `main` @ `a2440b5` (self-service registration, enforced sign-in, mobile UI, e-mail transport)
+**Targets:** `http://127.0.0.1:8010` (isolated API, fresh SQLite DB) and `http://127.0.0.1:8501` (Streamlit UI)
+**Transport:** `EMAIL_DELIVERY_MODE=file`; AI backend `heuristic`
+
+### Result: registration E2E (API) - 37 passed, 0 failed
+
+A dedicated runner (`scripts`-style QA harness in `C:\Users\ishar\AppData\Local\Temp\opencode`,
+kept out of the deliverable tree) drove the **live API** on a freshly initialised database with a
+brand new account created through the new `POST /api/v1/auth/register` endpoint.
+
+| Group | Status |
+|---|---|
+| Health / registration contract (invalid input, 201, `/me` role `rep`, duplicate `409`, role ignored, token sign-in, `401`) | PASS - 9 checks |
+| Prospect workflow: create, list, get, patch, search, insights, score, outreach generate/save/send, conversation summarise/save, analytics, follow-ups, recommendations, insights, CRM status/providers/preview/sync/logs | PASS - 28 checks |
+| RBAC for the self-registered `rep` (no delete, no user administration) | PASS - 2 checks |
+
+Full detail: [`evidence/2026-12-08-registration-e2e.json`](evidence/2026-12-08-registration-e2e.json)
+and [`evidence/2026-12-08-registration-e2e.txt`](evidence/2026-12-08-registration-e2e.txt).
+
+**Not claimed:** real SMTP inbox delivery and live CRM synchronisation (no operator/vendor
+credentials in this environment). See also the 8 December e-mail delivery run.
+
+### Result: registration + end-to-end workflow (Streamlit UI) - PASS (9 steps)
+
+`register_check.js` (390x844) and `ui_flow_check.js` (1280x950) drove the UI:
+
+| Step | Status |
+|---|---|
+| Register through the login card (`Create account` radio), password mismatch validation, auto sign-in, `rep` role chip | PASS |
+| Create a prospect through the UI form | PASS |
+| Analyse company, compute score | PASS |
+| Generate outreach draft, send e-mail through file transport | PASS |
+| Summarise conversation | PASS |
+| Simulated CRM sync | PASS |
+| Analytics page (8 KPIs) | PASS |
+| Mobile: all six pages, no horizontal overflow, no console errors; desktop: sidebar + no overflow | PASS |
+
+Full detail: [`evidence/2026-12-08-registration-browser.txt`](evidence/2026-12-08-registration-browser.txt).
+
+### Related verification (same day, same build)
+
+- Full automated suite: **225 passed, 7 skipped** (`2026-12-08-pytest-sqlite.txt`).
+- E-mail delivery (`file` mode + local SMTP sink, disabled mode, failure mode): see
+  [`2026-12-08-email-delivery.txt`](2026-12-08-email-delivery.txt) and
+  [`2026-12-08-email-transports.txt`](2026-12-08-email-transports.txt).
+
 ## Email delivery re-run - 8 December 2026
 
 **Executed:** 8 December 2026

@@ -198,6 +198,46 @@ def current_user():
     return st.session_state["user"]
 
 
+def _reset_session_caches() -> None:
+    """Clear per-user cached data across auth transitions."""
+    for key in (
+        "leads_cache",
+        "insights_cache",
+        "scores_cache",
+        "conversations_cache",
+        "recommendation_cache",
+        "draft_checked",
+        "email_execution",
+    ):
+        st.session_state[key] = [] if key == "leads_cache" else {}
+    for key in (
+        "selected_lead_id",
+        "draft_lead_id",
+        "email_draft_id",
+        "_leads_at",
+        "_leads_error",
+        "_analytics",
+        "_analytics_at",
+        "_followups",
+        "_followups_at",
+        "_crm_status",
+        "_crm_status_at",
+        "_crm_sync_result",
+        "_delivery_status",
+        "_delivery_status_at",
+        "_analytics_insights",
+    ):
+        st.session_state.pop(key, None)
+    st.session_state.email_subject = ""
+    st.session_state.email_body = ""
+    st.session_state.email_status = "draft"
+    st.session_state.outreach_variant = 0
+    st.session_state.outreach_flash = ""
+    st.session_state.pop("studio_subject", None)
+    st.session_state.pop("studio_body", None)
+    st.session_state.pop("auth_mode", None)
+
+
 def go(page: str, lead_id=None) -> None:
     st.session_state.nav = page
     if lead_id is not None:
@@ -351,38 +391,99 @@ def render_login() -> None:
         st.markdown(theme.brand(), unsafe_allow_html=True)
         st.markdown(
             '<div class="sg-card" style="margin-top:1rem;">'
-            '<div class="sg-eyebrow">Sign in</div>'
+            '<div class="sg-eyebrow">Account</div>'
             '<div style="font-size:1.35rem;font-weight:700;margin-bottom:0.2rem;">'
-            "Welcome back</div>"
+            "Welcome to SalesGenie</div>"
             '<div class="sg-muted" style="margin-bottom:1rem;">'
-            "Use your SalesGenie account. Credentials are exchanged for a token and never stored."
+            "Sign in, or create an account to start working. Passwords are hashed by the "
+            "backend and never stored in the browser."
             "</div></div>",
             unsafe_allow_html=True,
         )
-        with st.form("signin"):
-            email = st.text_input("Email", placeholder="you@company.com")
-            password = st.text_input("Password", type="password")
-            submitted = st.form_submit_button("Sign in", type="primary", width="stretch")
-        if submitted:
-            ok, message = api_compat.login(
-                st.session_state.backend_url, email.strip(), password
+
+        mode = "Sign in"
+        if registration_enabled:
+            mode = st.radio(
+                "Account action",
+                ["Sign in", "Create account"],
+                horizontal=True,
+                label_visibility="collapsed",
+                key="auth_mode",
             )
-            if ok:
-                st.session_state.auth_token = api_compat.get_token()
-                st.session_state.signed_out = False
-                st.session_state.pop("user", None)
-                for key in ("leads_cache", "insights_cache", "scores_cache"):
-                    st.session_state[key] = [] if key == "leads_cache" else {}
-                st.rerun()
-            else:
-                theme.error_note(message)
-        st.caption(
-            "Accounts are issued by the backend administrator. Local demos can also "
-            "start the API with AUTH_ENABLED=false; the app then opens without a sign-in."
-        )
+
+        if mode == "Create account":
+            with st.form("register"):
+                full_name = st.text_input("Full name", placeholder="Your name (optional)")
+                email = st.text_input("Email", placeholder="you@company.com")
+                password = st.text_input(
+                    "Password", type="password", help="At least 8 characters."
+                )
+                confirm = st.text_input("Confirm password", type="password")
+                submitted = st.form_submit_button(
+                    "Create account", type="primary", width="stretch"
+                )
+            if submitted:
+                problems: list[str] = []
+                if "@" not in email or "." not in email.split("@")[-1]:
+                    problems.append("Enter a valid email address.")
+                if len(password) < 8 or not password.strip():
+                    problems.append("The password must be at least 8 non-blank characters.")
+                if password != confirm:
+                    problems.append("The two passwords do not match.")
+                if problems:
+                    for message in problems:
+                        theme.error_note(message)
+                else:
+                    ok, message = api_compat.register(
+                        st.session_state.backend_url,
+                        email.strip(),
+                        password,
+                        full_name.strip(),
+                    )
+                    if ok:
+                        st.session_state.auth_token = api_compat.get_token()
+                        st.session_state.signed_out = False
+                        st.session_state.pop("user", None)
+                        _reset_session_caches()
+                        st.toast("Account created. Welcome to SalesGenie.")
+                        st.rerun()
+                    else:
+                        theme.error_note(message)
+        else:
+            with st.form("signin"):
+                email = st.text_input("Email", placeholder="you@company.com")
+                password = st.text_input("Password", type="password")
+                submitted = st.form_submit_button("Sign in", type="primary", width="stretch")
+            if submitted:
+                ok, message = api_compat.login(
+                    st.session_state.backend_url, email.strip(), password
+                )
+                if ok:
+                    st.session_state.auth_token = api_compat.get_token()
+                    st.session_state.signed_out = False
+                    st.session_state.pop("user", None)
+                    _reset_session_caches()
+                    st.rerun()
+                else:
+                    theme.error_note(message)
+
+        if registration_enabled:
+            st.caption(
+                "New accounts start with the rep role; an administrator can change roles later."
+            )
+        else:
+            st.caption(
+                "Self-service registration is disabled. Ask the backend administrator to "
+                "create your account."
+            )
 
 
 health_ok, health_payload = load_health()
+
+# Whether the sign-in screen offers self-service registration.
+registration_enabled = True
+if health_ok and isinstance(health_payload, dict):
+    registration_enabled = bool(health_payload.get("registration_enabled", True))
 
 # The backend owns the authentication policy.  It is treated as required unless
 # it explicitly reports ``auth_enabled: false``.
@@ -515,6 +616,7 @@ with st.sidebar:
         st.session_state.auth_token = None
         st.session_state.signed_out = True
         st.session_state.pop("user", None)
+        _reset_session_caches()
         st.rerun()
 
 
@@ -1425,9 +1527,9 @@ def page_outreach() -> None:
             )
             if execution.get("used_mock"):
                 theme.warning_note(
-                    "This draft was produced by the deterministic demo provider. Set an "
-                    "OpenAI or Gemini key for a live model; the engine reports used_mock so "
-                    "demo output is never presented as a real model call.",
+                    "This draft was produced by the deterministic demo provider. Set a "
+                    "Groq, OpenAI or Gemini key for a live model; the engine reports used_mock "
+                    "so demo output is never presented as a real model call.",
                     "Demo provider",
                 )
         elif st.session_state.email_draft_id:
@@ -1435,6 +1537,15 @@ def page_outreach() -> None:
                 f"Draft #{st.session_state.email_draft_id} · status "
                 f"**{st.session_state.email_status or 'draft'}**"
             )
+
+        if "_delivery_status" not in st.session_state or not _fresh("_delivery_status_at", 30):
+            ok_deliv, deliv_data = api_get("/outreach/delivery-status", timeout=5)
+            st.session_state["_delivery_status"] = (
+                deliv_data if ok_deliv and isinstance(deliv_data, dict) else {}
+            )
+            st.session_state["_delivery_status_at"] = time.time()
+        deliv_info = st.session_state.get("_delivery_status") or {}
+        deliv_mode = str(deliv_info.get("mode") or "disabled")
 
         action_one, action_two, action_three = st.columns(3, gap="medium")
         with action_one:
@@ -1447,10 +1558,15 @@ def page_outreach() -> None:
             send = st.button(
                 "Send email", icon=":material/send:", width="stretch", disabled=not (subject and body)
             )
-            st.caption(
-                "Sends through the configured delivery transport. If delivery is not "
-                "configured the app says so and transmits nothing."
-            )
+            if deliv_mode == "smtp" and deliv_info.get("configured"):
+                st.caption(f"Delivery: live SMTP ({deliv_info.get('smtp_host')}).")
+            elif deliv_mode == "file" and deliv_info.get("configured"):
+                st.caption("Delivery: local .eml file outbox (no external SMTP relay).")
+            else:
+                st.caption(
+                    "Delivery is disabled; sending will be refused until SMTP or file outbox "
+                    "is configured."
+                )
 
         if save_draft or record_sent:
             if not body.strip():
@@ -1702,29 +1818,41 @@ def page_conversations() -> None:
     }
     with sync_left:
         theme.section("Run a sync", "Contact, activity or deal-stage record")
-        with st.form("crm_sync_form"):
-            provider = st.selectbox(
-                "CRM provider",
-                ["salesforce", "hubspot"],
-                format_func=lambda value: value.title(),
+        provider = st.selectbox(
+            "CRM provider",
+            ["salesforce", "hubspot"],
+            format_func=lambda value: value.title(),
+            key="crm_provider_select",
+        )
+        operation = st.selectbox(
+            "Workflow",
+            list(operation_labels),
+            format_func=lambda value: operation_labels[value],
+            key="crm_operation_select",
+        )
+        provider_live = (crm_status.get("providers") or {}).get(provider) == "live"
+        if provider_live:
+            simulate_sync = st.checkbox(
+                "Simulate sync (local audit only)",
+                value=False,
+                key="crm_simulate_override",
+                help="Run the deterministic local simulator instead of calling the live CRM API.",
             )
-            operation = st.selectbox(
-                "Workflow",
-                list(operation_labels),
-                format_func=lambda value: operation_labels[value],
-            )
-            provider_live = (crm_status.get("providers") or {}).get(provider) == "live"
-            run_sync = st.form_submit_button(
-                "Run live sync" if provider_live else "Run simulated sync",
-                type="primary",
-                icon=":material/sync:",
-                width="stretch",
-            )
+        else:
+            simulate_sync = True
+            st.caption("Live credentials are not active for this provider; sync runs in simulated mode.")
+
+        run_sync = st.button(
+            "Run simulated sync" if simulate_sync else "Run live sync",
+            type="primary",
+            icon=":material/sync:",
+            width="stretch",
+        )
         if run_sync:
             with st.spinner(
-                "Sending the record to the CRM..."
-                if provider_live
-                else "Recording the simulated CRM sync..."
+                "Recording the simulated CRM sync..."
+                if simulate_sync
+                else "Sending the record to the CRM..."
             ):
                 ok, result = api_post(
                     "/crm/sync",
@@ -1732,9 +1860,9 @@ def page_conversations() -> None:
                         "provider": provider,
                         "operation": operation,
                         "lead_ids": [lead_id],
-                        "simulate": not provider_live,
+                        "simulate": simulate_sync,
                     },
-                    timeout=60 if provider_live else 30,
+                    timeout=30 if simulate_sync else 60,
                 )
             if ok:
                 st.session_state["_crm_sync_result"] = result
@@ -2158,6 +2286,26 @@ with st.container(key="mobile_nav"):
         label_visibility="collapsed",
         key="mobile_page",
     )
+    with st.expander("Account & actions", expanded=False):
+        if user:
+            st.caption(
+                f"Signed in as {user.get('full_name') or user.get('email')} ({user.get('role', '')})"
+            )
+        if st.button("Refresh data", key="mobile_refresh", icon=":material/refresh:", width="stretch"):
+            load_leads(force=True)
+            load_health(force=True)
+            load_analytics(force=True)
+            load_follow_ups(force=True)
+            st.session_state["_leads_at"] = time.time()
+            st.toast("Data refreshed.")
+            st.rerun()
+        if st.button("Sign out", key="mobile_signout", icon=":material/logout:", width="stretch"):
+            api_compat.clear_token()
+            st.session_state.auth_token = None
+            st.session_state.signed_out = True
+            st.session_state.pop("user", None)
+            _reset_session_caches()
+            st.rerun()
 if _mobile_choice != st.session_state.nav:
     st.session_state.nav = _mobile_choice
     st.rerun()

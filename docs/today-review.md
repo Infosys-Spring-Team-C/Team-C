@@ -21,13 +21,13 @@ was executed on this machine on the date above.
 |---|---|
 | Lead CRUD, lifecycle stages, filtering, pagination | Implemented and tested |
 | CSV import with per-row reporting and duplicate policy | Implemented and tested |
-| JWT login and RBAC (`admin` / `manager` / `rep` / `viewer`) | Implemented and tested |
+| JWT login and RBAC (`admin` / `manager` / `rep` / `viewer`) | Implemented and tested (incl. self-service registration -> `rep`, TC-SEC-007, 8 Dec 2026) |
 | Company analysis / lead intelligence | Implemented via the merged AI package |
 | Lead scoring with an explainable factor breakdown | Implemented; 8 package factors aggregated onto the 4 SRS dimensions |
 | Calibrated conversion probability | **Not implemented** - always `null`, labelled uncalibrated |
 | Outreach generation with tone, length, channel, goal, product, CTA and pain points | Implemented; generate and regenerate a variation |
 | Outreach editing, copy, save draft, record as sent | Implemented in the UI and API |
-| Email delivery | **Not implemented** - `POST /api/v1/outreach/send` returns `501` by design (SRS D-05) |
+| Email delivery | **Implemented (opt-in transport)** - `EMAIL_DELIVERY_MODE=disabled\|smtp\|file` (default `disabled`); without a transport the send is refused with `503 email_transport_not_configured`, with `file` a `.eml` is written locally |
 | Conversation summaries and history | Implemented |
 | Analytics, follow-ups and narrative insights | Implemented; undefined KPIs return `null` |
 | CRM mapping, dry-run simulator and failure logging | Implemented; no live CRM transport (SRS D-06) |
@@ -43,8 +43,11 @@ was executed on this machine on the date above.
    selectable fallbacks. OpenAI and Gemini calls are **not** verified.
 2. **No calibrated conversion model.** `conversion_probability` stays `null`. The UI shows
    "No calibrated model configured" rather than inventing a number.
-3. **No email transport.** "Record as sent" only changes the draft status; "Attempt dispatch"
-   returns a truthful `501` explanation.
+3. **No email transport configured.** Send returns `503 email_transport_not_configured` when
+   nothing is configured; with `EMAIL_DELIVERY_MODE=file` the message is written to a local outbox.
+   Real-inbox delivery still requires operator SMTP credentials. Self-service registration is
+   available (`AUTH_ALLOW_REGISTRATION=true`) and issues a `rep` account; the UI sign-in screen
+   gained a "Create account" mode with validation and auto sign-in on 8 December 2026.
 4. **No git history or push in this environment.** The `git` binary and GitHub credentials are not
    available, so the deliverable is a source bundle produced from this working tree.
 

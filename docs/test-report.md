@@ -122,7 +122,7 @@ Coverage by module (counts from `pytest --collect-only -q`):
 | `tests/test_api_leads.py` | 19 | CRUD, validation, lifecycle, aliases, duplicate policy, pagination headers, RBAC, 401/403/404/409/422 |
 | `tests/test_api_auth.py` | 10 | PBKDF2 round trip, token issue, expiry, forged signature, inactive user, user administration |
 | `tests/test_api_import.py` | 12 | Happy path, aliases, in-file duplicates, DB duplicates, invalid rows, length limits, stage errors, file type, empty file, missing column, non-UTF-8, RBAC |
-| `tests/test_api_ai.py` | 29 | Insights persistence, outreach generation/edit/mark-sent, 501 send, scoring honesty, score history, conversation persistence, analytics null KPIs, follow-ups, recommendations, CRM, health, OpenAPI |
+| `tests/test_api_ai.py` | 29 | Insights persistence, outreach generation/edit/mark-sent, send transport tests (file mode, disabled mode, SMTP failure), scoring honesty, score history, conversation persistence, analytics null KPIs, follow-ups, recommendations, CRM, health, OpenAPI |
 | `tests/test_intelligence.py` | 23 | Determinism, bounds, missing-data behaviour, factor weights, no fake probability, outreach channels/tones, conversation honesty, engine selection, external adapter failure |
 | `tests/test_external_adapter.py` | 10 | Adapter contract: operation names, outreach key translation, threshold forwarding, error mapping, invalid-output rejection (stub package, not the reviewed code) |
 | `tests/test_schema.py` | 8 | Eight models, migration up/down, ORM/migration parity, cascade delete, unique e-mail key, nullable e-mail, JSON round trip |
@@ -306,8 +306,8 @@ in `docs/qa/bug-log.md`.
 |---|---|
 | `SALES_GENIE_AI_BACKEND=external` end to end | `ai/` package is not in Team-C until Mahidhar's PR |
 | Real Grok / Gemini / OpenAI calls | No credentials used; no provider was called |
-| Email delivery | Not implemented by design (`501`) |
-| Live CRM sync | Not implemented by design (`501`) |
+| Email delivery | Implemented behind an opt-in transport (`EMAIL_DELIVERY_MODE=disabled|smtp|file`, default `disabled`); without a transport the send is refused with `503 email_transport_not_configured` and with a transport configured (e.g. `file`) the message is written to a local outbox |
+| Live CRM sync | Implemented as an opt-in transport; with no live credentials the default `"simulate": true` writes a labelled simulated sync and an audit row |
 | Streamlit frontend | Not delivered |
 | Docker image / containers | Daemon unavailable |
 | Browser CORS preflight | Not exercised without a browser client |
@@ -337,11 +337,11 @@ python -m uvicorn main:app --host 127.0.0.1 --port 8123
 | `POST /api/v1/leads/1/scores` | `200`, `56/100`, 4 factors, `conversion_probability=null`, `probability_band=medium` |
 | `POST /api/v1/outreach/generate` | `200`, `status=draft`, `channel=Email`, subject generated |
 | `GET /api/v1/analytics` | `200`, `total_leads=1`, `conversion_rate=0.0`, `pipeline_value=null` with `pending_definition=true` |
-| `POST /api/v1/outreach/send` | `501`, `code=email_transport_not_configured` |
+| `POST /api/v1/outreach/send` | `503`, `code=email_transport_not_configured` (transport `disabled`) |
 | `GET /api/v1/leads?page=1&page_size=10` | `200` with `x-total-count: 1`, `x-page: 1`, `x-page-size: 10` |
 | `GET /api/v1/leads` without a token | `401` |
 
-Uvicorn access log confirmed the same sequence (`201 Created`, `200 OK` x6, `501 Not Implemented`,
+Uvicorn access log confirmed the same sequence (`201 Created`, `200 OK` x6, `503 Service Unavailable`,
 `401 Unauthorized`). The server was then stopped and `_smoke.db` deleted; it is git-ignored.
 
 This confirms the application runs as a real server, not only under the test harness. It does not

@@ -6,7 +6,8 @@
 **Contract reference:** [`../api-contract.md`](../api-contract.md)
 **Machine-readable:** `/openapi.json`, browsable at `/docs`
 
-All endpoints are under `/api/v1` unless stated. Every endpoint except the token issue and
+All endpoints are under `/api/v1` unless stated. Every endpoint except the token issue, the
+optional registration endpoint (`POST /auth/register` when `AUTH_ALLOW_REGISTRATION=true`) and
 the health/root routes requires `Authorization: Bearer <token>`.
 
 **Role key:** `public` = no token · `any` = any authenticated role ·
@@ -19,6 +20,7 @@ the health/root routes requires `Authorization: Bearer <token>`.
 | Method | Path | Role | Success | Error cases verified | Tests |
 |---|---|---|---|---|---|
 | POST | `/auth/token` | public | `200` token + `expires_in` | `401 invalid_credentials` for wrong password **and** unknown user (same response); `400 auth_disabled` when disabled | `test_token_issue_and_me`, `test_wrong_password_and_unknown_user_both_return_401` |
+| POST | `/auth/register` | public (when enabled) | `201` token; account gets role `rep` | `409 user_exists`, `422` invalid e-mail / short or blank password, `403 registration_disabled`, `400 auth_disabled`; a supplied `role` is ignored | `test_public_registration_creates_a_rep_and_signs_in`, `test_registration_normalises_email_and_rejects_duplicates`, `test_registration_cannot_choose_a_privileged_role`, `test_registration_validates_email_and_password`, `test_registration_can_be_disabled` |
 | GET | `/auth/me` | any | `200` user profile | `401` without/with invalid token | `test_token_issue_and_me`, `test_invalid_and_expired_tokens_are_rejected` |
 | GET | `/auth/users` | admin | `200` user list | `401`, `403` for non-admin | `test_admin_can_create_user_and_non_admin_cannot` |
 | POST | `/auth/users` | admin | `201` user | `409 user_exists`, `422 invalid_role`, `403` for non-admin | `test_admin_can_create_user_and_non_admin_cannot`, `test_new_user_can_authenticate` |
@@ -138,7 +140,7 @@ D-10 is unresolved. A client must render "not defined yet", not `0`.
 
 | Method | Path | Role | Success |
 |---|---|---|---|
-| GET | `/api/v1/health` | public | `200 {status, version, database, database_dialect, auth_enabled, ai_backend, ai_status}` |
+| GET | `/api/v1/health` | public | `200 {status, version, database, database_dialect, auth_enabled, registration_enabled, ai_backend, ai_status}` |
 | GET | `/health` | public | `200`, alias, excluded from the schema |
 | GET | `/` | public | `200` service banner |
 | GET | `/docs`, `/redoc`, `/openapi.json` | public | Documentation |

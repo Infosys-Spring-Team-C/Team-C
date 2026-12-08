@@ -68,6 +68,10 @@ class Settings:
     jwt_secret: str = ""
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 120
+    #: Public self-service registration.  New accounts receive the ``rep`` role;
+    #: administrators can change the role afterwards.  Set to false to require
+    #: an administrator to create every account.
+    allow_registration: bool = True
 
     # --- AI / intelligence layer ---------------------------------------
     # "external"  = adapter around the reviewed AI package (ai.*) contributed
@@ -167,6 +171,7 @@ def get_settings() -> Settings:
         jwt_secret=_str("JWT_SECRET"),
         jwt_algorithm=_str("JWT_ALGORITHM", "HS256"),
         access_token_minutes=_int("ACCESS_TOKEN_MINUTES", 120),
+        allow_registration=_bool("AUTH_ALLOW_REGISTRATION", True),
         ai_backend=_str("SALES_GENIE_AI_BACKEND", "external").lower(),
         ai_provider=_str("SALES_GENIE_LLM_PROVIDER", "auto").lower(),
         ai_model=_str("SALES_GENIE_LLM_MODEL"),

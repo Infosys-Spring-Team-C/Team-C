@@ -1,0 +1,1080 @@
+{
+  "generated_at": "2026-12-08T09:47:05.751102+00:00",
+  "base_url": "http://127.0.0.1:8010",
+  "account": "qa.e2e.d5939f24@example.com",
+  "checks": [
+    {
+      "check": "GET /health reports registration_enabled",
+      "status": "PASS",
+      "detail": {
+        "status": "ok",
+        "version": "1.0.0",
+        "database": "ok",
+        "database_dialect": "sqlite",
+        "auth_enabled": true,
+        "registration_enabled": true,
+        "ai_backend": "heuristic",
+        "ai_provider": "heuristic",
+        "ai_model": "deterministic-heuristic-v1",
+        "ai_used_mock": false,
+        "ai_mode": "live-model",
+        "ai_note": "",
+        "ai_status": "ok"
+      },
+      "ms": 186.8
+    },
+    {
+      "check": "POST /auth/register rejects an invalid e-mail (422)",
+      "status": "PASS",
+      "detail": {
+        "detail": "Request validation failed.",
+        "code": "validation_error",
+        "meta": null,
+        "errors": [
+          {
+            "loc": [
+              "body",
+              "email"
+            ],
+            "msg": "Value error, Enter a valid email address.",
+            "type": "value_error"
+          }
+        ]
+      },
+      "ms": 8.0
+    },
+    {
+      "check": "POST /auth/register rejects a short password (422)",
+      "status": "PASS",
+      "detail": {
+        "detail": "Request validation failed.",
+        "code": "validation_error",
+        "meta": null,
+        "errors": [
+          {
+            "loc": [
+              "body",
+              "password"
+            ],
+            "msg": "String should have at least 8 characters",
+            "type": "string_too_short"
+          }
+        ]
+      },
+      "ms": 4.6
+    },
+    {
+      "check": "POST /auth/register creates an account and returns a token",
+      "status": "PASS",
+      "detail": {
+        "status": 201,
+        "token_type": "bearer",
+        "expires_in": 7200
+      },
+      "ms": 269.2
+    },
+    {
+      "check": "GET /auth/me returns the new rep account",
+      "status": "PASS",
+      "detail": {
+        "id": 1,
+        "email": "qa.e2e.d5939f24@example.com",
+        "full_name": "QA E2E",
+        "role": "rep",
+        "is_active": true,
+        "created_at": "2026-12-08T09:47:04.669528"
+      },
+      "ms": 10.6
+    },
+    {
+      "check": "POST /auth/register refuses a duplicate e-mail (409)",
+      "status": "PASS",
+      "detail": {
+        "detail": "A user with this email already exists.",
+        "code": "user_exists",
+        "meta": null
+      },
+      "ms": 5.6
+    },
+    {
+      "check": "A caller cannot choose an admin role (role field ignored)",
+      "status": "PASS",
+      "detail": {
+        "role": "rep"
+      },
+      "ms": 271.5
+    },
+    {
+      "check": "POST /auth/token signs the new account in",
+      "status": "PASS",
+      "detail": {
+        "token_type": "bearer",
+        "expires_in": 7200
+      },
+      "ms": 235.6
+    },
+    {
+      "check": "Unauthenticated business request is rejected (401)",
+      "status": "PASS",
+      "detail": {
+        "detail": "Not authenticated.",
+        "code": "not_authenticated",
+        "meta": null
+      },
+      "ms": 7.8
+    },
+    {
+      "check": "POST /leads creates a prospect (rep role)",
+      "status": "PASS",
+      "detail": {
+        "id": "1",
+        "stage": "qualified"
+      },
+      "ms": 29.6
+    },
+    {
+      "check": "GET /leads lists the new prospect",
+      "status": "PASS",
+      "detail": {
+        "listed": 1
+      },
+      "ms": 14.0
+    },
+    {
+      "check": "GET /leads/{id} returns the prospect",
+      "status": "PASS",
+      "detail": {
+        "id": "1",
+        "company_name": "QA E2E Widgets Ltd",
+        "industry": "SaaS",
+        "contact_name": "Dana Buyer",
+        "email": "dana.buyer@example.com",
+        "phone": "+1 555 0100",
+        "website": "",
+        "company_size": "120",
+        "annual_revenue": "$12M",
+        "funding_stage": "Series A",
+        "tech_stack": "Python, PostgreSQL, HubSpot",
+        "company_description": "Mid-market workflow automation vendor.",
+        "prospect_role": "VP Sales",
+        "engagement_history": "",
+        "explicit_needs": "Cut manual prospecting time; improve reply rates.",
+        "response_behavior": "",
+        "user_research": "",
+        "pain_points": "Low reply rates; inconsistent follow-up",
+        "lead_source": "QA e2e",
+        "stage": "qualified",
+        "status": "Active",
+        "owner_id": 1,
+        "created_at": "2026-12-08T09:47:05.232628",
+        "updated_at": "2026-12-08T09:47:05.232628",
+        "converted_at": null
+      },
+      "ms": 10.2
+    },
+    {
+      "check": "PATCH /leads/{id} updates the prospect",
+      "status": "PASS",
+      "detail": {
+        "id": "1",
+        "company_name": "QA E2E Widgets Ltd",
+        "industry": "SaaS",
+        "contact_name": "Dana Buyer",
+        "email": "dana.buyer@example.com",
+        "phone": "+1 555 0100",
+        "website": "",
+        "company_size": "120",
+        "annual_revenue": "$12M",
+        "funding_stage": "Series A",
+        "tech_stack": "Python, PostgreSQL, HubSpot",
+        "company_description": "Mid-market workflow automation vendor.",
+        "prospect_role": "VP Sales",
+        "engagement_history": "",
+        "explicit_needs": "Cut manual prospecting time; improve reply rates.",
+        "response_behavior": "",
+        "user_research": "",
+        "pain_points": "Low reply rates; inconsistent follow-up; slow CRM hygiene",
+        "lead_source": "QA e2e",
+        "stage": "qualified",
+        "status": "Active",
+        "owner_id": 1,
+        "created_at": "2026-12-08T09:47:05.232628",
+        "updated_at": "2026-12-08T09:47:05.277894",
+        "converted_at": null
+      },
+      "ms": 17.9
+    },
+    {
+      "check": "GET /leads?query= searches by company",
+      "status": "PASS",
+      "detail": {
+        "matches": 1
+      },
+      "ms": 14.0
+    },
+    {
+      "check": "POST /leads/{id}/insights analyses the prospect",
+      "status": "PASS",
+      "detail": {
+        "id": 1,
+        "lead_id": 1,
+        "created_at": "2026-12-08T09:47:05.311105",
+        "execution": {
+          "engine": "heuristic",
+          "provider": "heuristic",
+          "model": "deterministic-heuristic-v1",
+          "duration_ms": 0,
+          "used_mock": true,
+          "fallback_reason": null
+        },
+        "company_overview": "QA E2E Widgets Ltd is described only through the supplied lead record. No website retrieval or external research was performed.",
+        "supported_facts": [
+          {
+            "statement": "Industry: SaaS",
+            "source": "Supplied lead record",
+            "source_type": "backend",
+            "confidence": "high"
+          },
+          {
+            "statement": "Company size: 120",
+            "source": "Supplied lead record",
+            "source_type": "backend",
+            "confidence": "medium"
+          },
+          {
+            "statement": "Company description: Mid-market workflow automation vendor.",
+            "source": "Supplied lead record",
+            "source_type": "backend",
+            "confidence": "medium"
+          },
+          {
+            "statement": "Prospect role: VP Sales",
+            "source": "Supplied lead record",
+            "source_type": "backend",
+            "confidence": "high"
+          },
+          {
+            "statement": "Stated need: Cut manual prospecting time; improve reply rates.",
+            "source": "Supplied lead record",
+            "source_type": "backend",
+            "confidence": "medium"
+          }
+        ],
+        "potential_challenges": [
+          {
+            "statement": "QA E2E Widgets Ltd may have an unmet workflow need related to the offering.",
+            "rationale": "Derived from the supplied context; not independently verified.",
+            "confidence": "low",
+            "requires_validation": true
+          }
+        ],
+        "possible_needs": [
+          {
+            "statement": "Cut manual prospecting time; improve reply rates.",
+            "rationale": "Stated explicitly in the supplied lead record.",
+            "confidence": "medium",
+            "requires_validation": false
+          }
+        ],
+        "opportunities": [
+          {
+            "statement": "Explore whether the offering can support QA E2E Widgets Ltd's stated priorities.",
+            "rationale": "Potential opportunity; requires discovery confirmation.",
+            "confidence": "low",
+            "requires_validation": true
+          }
+        ],
+        "product_industry_fit": "Fit cannot be confirmed from the available context. Compare the offering with the SaaS industry and validate during discovery.",
+        "buyer_role_relevance": "Recorded role is VP Sales; confirm decision authority and stakeholders.",
+        "qualification_insights": [
+          "Treat all opportunity statements as hypotheses until the customer validates them."
+        ],
+        "discovery_questions": [
+          "What priority would make evaluating the offering worthwhile?",
+          "How is this handled today and what is not working?",
+          "Who else would evaluate or approve a change?",
+          "What outcome and timing would define success?"
+        ],
+        "missing_information": [
+          "Website or retrieved company material",
+          "Engagement history"
+        ],
+        "qualification": {
+          "category": "Qualified",
+          "fit_assessment": "Enough supplied context exists for a discovery hypothesis.",
+          "buyer_relevance": "VP Sales should be validated for decision influence and ownership.",
+          "engagement_assessment": "No engagement history was supplied.",
+          "positive_signals": [
+            "An explicit customer need was supplied.",
+            "The recorded role (VP Sales) suggests decision influence."
+          ],
+          "risks_or_gaps": [
+            "Website or retrieved company material",
+            "Engagement history",
+            "No engagement signal is available."
+          ],
+          "recommended_next_step": "Run a focused discovery conversation to validate need, stakeholders, urgency and the current process.",
+          "confidence": "medium"
+        },
+        "confidence": "medium",
+        "disclaimer": "No website or external company research was performed; conclusions use only supplied context."
+      },
+      "ms": 23.0
+    },
+    {
+      "check": "GET /leads/{id}/insights returns stored insight",
+      "status": "PASS",
+      "detail": [
+        {
+          "id": 1,
+          "lead_id": 1,
+          "business_needs": [
+            {
+              "statement": "Cut manual prospecting time; improve reply rates.",
+              "rationale": "Stated explicitly in the supplied lead record.",
+              "confidence": "medium",
+              "requires_validation": false
+            }
+          ],
+          "opportunities": [
+            {
+              "statement": "Explore whether the offering can support QA E2E Widgets Ltd's stated priorities.",
+              "rationale": "Potential opportunity; requires discovery confirmation.",
+              "confidence": "low",
+              "requires_validation": true
+            }
+          ],
+          "pain_points": [
+            {
+              "statement": "QA E2E Widgets Ltd may have an unmet workflow need related to the offering.",
+              "rationale": "Derived from the supplied context; not independently verified.",
+              "confidence": "low",
+              "requires_validation": true
+            }
+          ],
+          "industry_context": "QA E2E Widgets Ltd is described only through the supplied lead record. No website retrieval or external research was performed.",
+          "qualification": {
+            "category": "Qualified",
+            "fit_assessment": "Enough supplied context exists for a discovery hypothesis.",
+            "buyer_relevance": "VP Sales should be validated for decision influence and ownership.",
+            "engagement_assessment": "No engagement history was supplied.",
+            "positive_signals": [
+              "An explicit customer need was supplied.",
+              "The recorded role (VP Sales) suggests decision influence."
+            ],
+            "risks_or_gaps": [
+              "Website or retrieved company material",
+              "Engagement history",
+              "No engagement signal is available."
+            ],
+            "recommended_next_step": "Run a focused discovery conversation to validate need, stakeholders, urgency and the current process.",
+            "confidence": "medium"
+          },
+          "recommended_value_proposition": "Fit cannot be confirmed from the available context. Compare the offering with the SaaS industry and validate during discovery.",
+          "discovery_questions": [
+            "What priority would make evaluating the offering worthwhile?",
+            "How is this handled today and what is not working?",
+            "Who else would evaluate or approve a change?",
+            "What outcome and timing would define success?"
+          ],
+          "missing_information": [
+            "Website or retrieved company material",
+            "Engagement history"
+          ],
+          "supporting_evidence": [
+            {
+              "statement": "Industry: SaaS",
+              "source": "Supplied lead record",
+              "source_type": "backend",
+              "confidence": "high"
+            },
+            {
+              "statement": "Company size: 120",
+              "source": "Supplied lead record",
+              "source_type": "backend",
+              "confidence": "medium"
+            },
+            {
+              "statement": "Company description: Mid-market workflow automation vendor.",
+              "source": "Supplied lead record",
+              "source_type": "backend",
+              "confidence": "medium"
+            },
+            {
+              "statement": "Prospect role: VP Sales",
+              "source": "Supplied lead record",
+              "source_type": "backend",
+              "confidence": "high"
+            },
+            {
+              "statement": "Stated need: Cut manual prospecting time; improve reply rates.",
+              "source": "Supplied lead record",
+              "source_type": "backend",
+              "confidence": "medium"
+            }
+          ],
+          "provider": "heuristic",
+          "model": "deterministic-heuristic-v1",
+          "created_at": "2026-12-08T09:47:05.311105"
+        }
+      ],
+      "ms": 10.3
+    },
+    {
+      "check": "POST /leads/{id}/scores scores the prospect",
+      "status": "PASS",
+      "detail": {
+        "id": 1,
+        "lead_id": 1,
+        "score": 62,
+        "qualification_category": "Nurture",
+        "conversion_probability": null,
+        "priority_level": "warm",
+        "factors": [
+          {
+            "name": "Company fit",
+            "weight": 30.0,
+            "normalized_value": 1.0,
+            "points": 30.0,
+            "explanation": "Signals present: industry identified, company description available, company size known",
+            "signal": "positive",
+            "dimension": "Fit"
+          },
+          {
+            "name": "Intent",
+            "weight": 25.0,
+            "normalized_value": 0.6,
+            "points": 15.0,
+            "explanation": "Explicit need and response behaviour indicators.",
+            "signal": "positive",
+            "dimension": "Intent"
+          },
+          {
+            "name": "Engagement",
+            "weight": 25.0,
+            "normalized_value": 0.0,
+            "points": 0.0,
+            "explanation": "No engagement history supplied.",
+            "signal": "missing",
+            "dimension": "Engagement"
+          },
+          {
+            "name": "Decision readiness",
+            "weight": 20.0,
+            "normalized_value": 0.85,
+            "points": 17.0,
+            "explanation": "Role 'VP Sales' at stage 'qualified'.",
+            "signal": "positive",
+            "dimension": "Decision readiness"
+          }
+        ],
+        "positive_signals": [
+          "Signals present: industry identified, company description available, company size known",
+          "Explicit need and response behaviour indicators.",
+          "Role 'VP Sales' at stage 'qualified'."
+        ],
+        "negative_signals": [],
+        "missing_information": [
+          "No engagement history supplied."
+        ],
+        "recommended_next_action": "Collect missing fit and need information before the next outreach.",
+        "explanation": "No calibrated conversion model is configured. The band is an uncalibrated heuristic and must not be read as a statistical probability.",
+        "model_version": "heuristic:deterministic-heuristic-v1",
+        "created_at": "2026-12-08T09:47:05.391480",
+        "execution": {
+          "engine": "heuristic",
+          "provider": "heuristic",
+          "model": "deterministic-heuristic-v1",
+          "duration_ms": 0,
+          "used_mock": true,
+          "fallback_reason": null
+        },
+        "probability_band": "medium",
+        "probability_note": "No calibrated conversion model is configured. The band is an uncalibrated heuristic and must not be read as a statistical probability.",
+        "methodology_note": "Configurable heuristic score derived from engagement, fit, intent and decision readiness. Not a trained or calibrated predictive model."
+      },
+      "ms": 71.6
+    },
+    {
+      "check": "GET /leads/{id}/scores/latest returns the score",
+      "status": "PASS",
+      "detail": {
+        "id": 1,
+        "lead_id": 1,
+        "score": 62,
+        "qualification_category": "Nurture",
+        "conversion_probability": null,
+        "priority_level": "warm",
+        "factors": [
+          {
+            "name": "Company fit",
+            "weight": 30.0,
+            "normalized_value": 1.0,
+            "points": 30.0,
+            "explanation": "Signals present: industry identified, company description available, company size known",
+            "signal": "positive",
+            "dimension": "Fit"
+          },
+          {
+            "name": "Intent",
+            "weight": 25.0,
+            "normalized_value": 0.6,
+            "points": 15.0,
+            "explanation": "Explicit need and response behaviour indicators.",
+            "signal": "positive",
+            "dimension": "Intent"
+          },
+          {
+            "name": "Engagement",
+            "weight": 25.0,
+            "normalized_value": 0.0,
+            "points": 0.0,
+            "explanation": "No engagement history supplied.",
+            "signal": "missing",
+            "dimension": "Engagement"
+          },
+          {
+            "name": "Decision readiness",
+            "weight": 20.0,
+            "normalized_value": 0.85,
+            "points": 17.0,
+            "explanation": "Role 'VP Sales' at stage 'qualified'.",
+            "signal": "positive",
+            "dimension": "Decision readiness"
+          }
+        ],
+        "positive_signals": [
+          "Signals present: industry identified, company description available, company size known",
+          "Explicit need and response behaviour indicators.",
+          "Role 'VP Sales' at stage 'qualified'."
+        ],
+        "negative_signals": [],
+        "missing_information": [
+          "No engagement history supplied."
+        ],
+        "recommended_next_action": "Collect missing fit and need information before the next outreach.",
+        "explanation": "No calibrated conversion model is configured. The band is an uncalibrated heuristic and must not be read as a statistical probability.",
+        "model_version": "heuristic:deterministic-heuristic-v1",
+        "created_at": "2026-12-08T09:47:05.391480"
+      },
+      "ms": 11.0
+    },
+    {
+      "check": "POST /outreach/generate produces a draft",
+      "status": "PASS",
+      "detail": {
+        "subject": null,
+        "body_chars": 138
+      },
+      "ms": 24.7
+    },
+    {
+      "check": "POST /leads/{id}/outreach-drafts saves the draft",
+      "status": "PASS",
+      "detail": {
+        "id": 2,
+        "status": "draft"
+      },
+      "ms": 18.0
+    },
+    {
+      "check": "GET /leads/{id}/outreach-drafts lists the draft",
+      "status": "PASS",
+      "detail": [
+        {
+          "id": 2,
+          "lead_id": 1,
+          "subject": "QA subject",
+          "body": "Hi Dana,\n\nI am reaching out to start a discovery conversation.\n\nWould a short conversation next week be useful?\n\nBest regards,\n[Your name]",
+          "channel": "email",
+          "tone": "professional",
+          "length": "medium",
+          "outreach_type": "cold_email",
+          "goal": "",
+          "industry_context": "",
+          "pain_points_used": [],
+          "status": "draft",
+          "provider": "user-supplied",
+          "model": "edited",
+          "created_at": "2026-12-08T09:47:05.449310",
+          "updated_at": "2026-12-08T09:47:05.449310"
+        },
+        {
+          "id": 1,
+          "lead_id": 1,
+          "subject": "A question about QA E2E Widgets Ltd's priorities",
+          "body": "Hi Dana,\n\nI am reaching out to start a discovery conversation.\n\nWould a short conversation next week be useful?\n\nBest regards,\n[Your name]",
+          "channel": "Email",
+          "tone": "professional",
+          "length": "short",
+          "outreach_type": "cold_email",
+          "goal": "start a discovery conversation",
+          "industry_context": "SaaS",
+          "pain_points_used": [],
+          "status": "draft",
+          "provider": "heuristic",
+          "model": "deterministic-heuristic-v1",
+          "created_at": "2026-12-08T09:47:05.428165",
+          "updated_at": "2026-12-08T09:47:05.428165"
+        }
+      ],
+      "ms": 11.3
+    },
+    {
+      "check": "POST /outreach/send delivers the e-mail (file transport)",
+      "status": "PASS",
+      "detail": {
+        "configured": true,
+        "success": true,
+        "message": "E-mail sent to dana.buyer@example.com via file-outbox.",
+        "campaign_id": 2,
+        "status": "sent",
+        "mode": "file",
+        "provider": "file-outbox",
+        "message_id": "<179672322552.6744.17583618542602574546@salesgenie.local>",
+        "recipient": "dana.buyer@example.com",
+        "location": "C:\\Users\\ishar\\AppData\\Local\\Temp\\opencode\\email_outbox_e2e\\20261208T094705-c37ac61b.eml",
+        "sent_at": "2026-12-08T09:47:05.531297+00:00"
+      },
+      "ms": 46.1
+    },
+    {
+      "check": "The .eml file exists in the outbox",
+      "status": "PASS",
+      "detail": "20261208T094705-c37ac61b.eml",
+      "ms": 0.7
+    },
+    {
+      "check": "POST /conversations/summarize summarises a call",
+      "status": "PASS",
+      "detail": {
+        "id": 1,
+        "lead_id": 1,
+        "created_at": "2026-12-08T09:47:05.557257",
+        "execution": {
+          "engine": "heuristic",
+          "provider": "heuristic",
+          "model": "deterministic-heuristic-v1",
+          "duration_ms": 0,
+          "used_mock": true,
+          "fallback_reason": null
+        },
+        "executive_summary": "We need better reply rates. Rep: We can automate follow-up.",
+        "key_discussion_points": [
+          "We need better reply rates.",
+          "Rep: We can automate follow-up."
+        ],
+        "customer_requirements": [
+          "We need better reply rates."
+        ],
+        "pain_points": [],
+        "objections": [],
+        "product_interests": [],
+        "buying_signals": [],
+        "competitor_mentions": [],
+        "decisions_and_commitments": [],
+        "action_items": [],
+        "suggested_follow_up": "Send a concise recap that separates confirmed points from open questions, then ask for the next agreed step.",
+        "missing_or_uncertain": [
+          "No explicit action item, owner or due date was detected."
+        ],
+        "source_note": "Extracted only from the supplied transcript and notes."
+      },
+      "ms": 22.3
+    },
+    {
+      "check": "POST /leads/{id}/conversations stores the summary",
+      "status": "PASS",
+      "detail": {
+        "id": 2,
+        "lead_id": 1,
+        "interaction_type": "call",
+        "interaction_date": "2026-12-08T09:47:05.576954",
+        "transcript": "Buyer asked for pricing and a follow-up next week.",
+        "summary": "We need better reply rates. Rep: We can automate follow-up.",
+        "key_points": [
+          "We need better reply rates.",
+          "Rep: We can automate follow-up."
+        ],
+        "action_items": []
+      },
+      "ms": 17.5
+    },
+    {
+      "check": "GET /leads/{id}/conversations lists interactions",
+      "status": "PASS",
+      "detail": [
+        {
+          "id": 2,
+          "lead_id": 1,
+          "interaction_type": "call",
+          "interaction_date": "2026-12-08T09:47:05.576954",
+          "transcript": "Buyer asked for pricing and a follow-up next week.",
+          "summary": "We need better reply rates. Rep: We can automate follow-up.",
+          "key_points": [
+            "We need better reply rates.",
+            "Rep: We can automate follow-up."
+          ],
+          "action_items": []
+        },
+        {
+          "id": 1,
+          "lead_id": 1,
+          "interaction_type": "call",
+          "interaction_date": "2026-12-08T09:47:05.557257",
+          "transcript": "Buyer: We need better reply rates. Rep: We can automate follow-up. Buyer: Send pricing.",
+          "summary": "We need better reply rates. Rep: We can automate follow-up.",
+          "key_points": [
+            "We need better reply rates.",
+            "Rep: We can automate follow-up."
+          ],
+          "action_items": []
+        }
+      ],
+      "ms": 11.1
+    },
+    {
+      "check": "GET /analytics reflects the sent e-mail",
+      "status": "PASS",
+      "detail": {
+        "source": "database",
+        "is_demo": false,
+        "generated_at": "2026-12-08T09:47:05.609061Z",
+        "total_leads": 1,
+        "qualified_leads": 1,
+        "converted_leads": 0,
+        "average_lead_score": 62.0,
+        "conversion_rate": {
+          "value": 0.0,
+          "definition": "converted_leads / total_leads across every stored lead; a lead counts as converted when lifecycle_stage = 'converted'. Definition approved under SRS D-10.",
+          "pending_definition": false
+        },
+        "pipeline_value": {
+          "value": 12000000.0,
+          "definition": "Sum of annual_revenue for open leads (prospecting, discovery, qualified, proposal and negotiation). Ranges such as '$50M-$100M' use the midpoint; leads without a parseable amount are excluded. Amounts are not converted between currencies. Definition approved under SRS D-10.",
+          "pending_definition": false
+        },
+        "average_response_time_days": {
+          "value": 0.0,
+          "definition": "Mean days from the lead record's creation to its first logged sales interaction (any channel). Leads without an interaction are excluded. Definition approved under SRS D-10.",
+          "pending_definition": false
+        },
+        "average_sales_cycle_days": {
+          "value": null,
+          "definition": "Mean days from lead creation to the conversion timestamp, set when a lead moves to 'converted'. Leads converted before the timestamp existed are backfilled from their last update. Definition approved under SRS D-10.",
+          "pending_definition": false
+        },
+        "outreach_activity": 2,
+        "sent_campaigns": 1,
+        "interactions_logged": 2,
+        "pipeline_distribution": [
+          {
+            "stage": "prospecting",
+            "count": 0
+          },
+          {
+            "stage": "discovery",
+            "count": 0
+          },
+          {
+            "stage": "qualified",
+            "count": 1
+          },
+          {
+            "stage": "proposal",
+            "count": 0
+          },
+          {
+            "stage": "negotiation",
+            "count": 0
+          },
+          {
+            "stage": "converted",
+            "count": 0
+          },
+          {
+            "stage": "lost",
+            "count": 0
+          }
+        ],
+        "lead_score_distribution": [
+          {
+            "band": "0-44",
+            "count": 0
+          },
+          {
+            "band": "45-69",
+            "count": 1
+          },
+          {
+            "band": "70-100",
+            "count": 0
+          }
+        ],
+        "activity_trend": [
+          {
+            "date": "2026-11-25",
+            "activity": 0
+          },
+          {
+            "date": "2026-11-26",
+            "activity": 0
+          },
+          {
+            "date": "2026-11-27",
+            "activity": 0
+          },
+          {
+            "date": "2026-11-28",
+            "activity": 0
+          },
+          {
+            "date": "2026-11-29",
+            "activity": 0
+          },
+          {
+            "date": "2026-11-30",
+            "activity": 0
+          },
+          {
+            "date": "2026-12-01",
+            "activity": 0
+          },
+          {
+            "date": "2026-12-02",
+            "activity": 0
+          },
+          {
+            "date": "2026-12-03",
+            "activity": 0
+          },
+          {
+            "date": "2026-12-04",
+            "activity": 0
+          },
+          {
+            "date": "2026-12-05",
+            "activity": 0
+          },
+          {
+            "date": "2026-12-06",
+            "activity": 0
+          },
+          {
+            "date": "2026-12-07",
+            "activity": 0
+          },
+          {
+            "date": "2026-12-08",
+            "activity": 1
+          }
+        ],
+        "follow_up_tasks": 1
+      },
+      "ms": 17.2
+    },
+    {
+      "check": "GET /follow-ups returns the queue",
+      "status": "PASS",
+      "detail": [
+        {
+          "lead_id": "1",
+          "company_name": "QA E2E Widgets Ltd",
+          "priority": "warm",
+          "recommended_action": "Collect missing fit and need information before the next outreach.",
+          "score": 62,
+          "last_interaction_at": "2026-12-08T09:47:05.576954",
+          "reason": "Latest stored score 62/100 (heuristic:deterministic-heuristic-v1)."
+        }
+      ],
+      "ms": 11.9
+    },
+    {
+      "check": "GET /recommendations/{id} returns advice",
+      "status": "PASS",
+      "detail": {
+        "execution": {
+          "engine": "heuristic",
+          "provider": "heuristic",
+          "model": "deterministic-heuristic-v1",
+          "duration_ms": 0,
+          "used_mock": true,
+          "fallback_reason": null
+        },
+        "lead_id": "1",
+        "related_lead": "QA E2E Widgets Ltd",
+        "recommended_action": "Validate the recorded signal and propose a next step.",
+        "reason": "The lead record contains engagement or a stated need.",
+        "supporting_evidence": [
+          {
+            "statement": "Cut manual prospecting time; improve reply rates.",
+            "source": "Lead record",
+            "source_type": "backend",
+            "confidence": "medium"
+          }
+        ],
+        "priority": "Medium",
+        "suggested_timing": "Within three business days",
+        "suggested_channel": "email",
+        "status": "Open",
+        "follow_up_draft": "Hi Dana, thanks for the context. Would it be useful to align on the next discovery step?"
+      },
+      "ms": 9.9
+    },
+    {
+      "check": "POST /analytics/insights returns narrative insight",
+      "status": "PASS",
+      "detail": {
+        "execution": {
+          "engine": "heuristic",
+          "provider": "heuristic",
+          "model": "deterministic-heuristic-v1",
+          "duration_ms": 0,
+          "used_mock": true,
+          "fallback_reason": null
+        },
+        "insights": [
+          {
+            "title": "Largest pipeline segment",
+            "observation": "qualified contains 1 leads.",
+            "evidence": "Backend-supplied pipeline distribution.",
+            "confidence": "high"
+          },
+          {
+            "title": "Activity movement",
+            "observation": "Activity changed from 0 to 1 across the displayed period.",
+            "evidence": "Backend-supplied activity trend.",
+            "confidence": "medium"
+          }
+        ],
+        "caveat": "Observations describe supplied aggregates only; they do not establish causes or forecast results."
+      },
+      "ms": 17.8
+    },
+    {
+      "check": "GET /crm/status reports the (simulated) transport",
+      "status": "PASS",
+      "detail": {
+        "connectivity": "simulated",
+        "live_transport_available": false,
+        "recent_window_hours": 24,
+        "recent_syncs": 0,
+        "recent_failures": 0,
+        "failure_rate": 0.0,
+        "providers": {
+          "salesforce": "not_configured",
+          "hubspot": "not_configured"
+        },
+        "note": "Live CRM transport is not enabled. The simulator builds a provider-neutral payload and records the attempt; it does not contact a CRM."
+      },
+      "ms": 14.0
+    },
+    {
+      "check": "GET /crm/providers lists providers",
+      "status": "PASS",
+      "detail": [
+        {
+          "provider": "salesforce",
+          "configured": true,
+          "live_sync_available": false
+        },
+        {
+          "provider": "hubspot",
+          "configured": true,
+          "live_sync_available": false
+        }
+      ],
+      "ms": 9.2
+    },
+    {
+      "check": "POST /crm/sync/preview previews a mapping",
+      "status": "PASS",
+      "detail": {
+        "provider": "hubspot",
+        "operation": "upsert",
+        "dry_run": true,
+        "records": []
+      },
+      "ms": 10.1
+    },
+    {
+      "check": "POST /crm/sync simulates a sync",
+      "status": "PASS",
+      "detail": {
+        "provider": "hubspot",
+        "operation": "upsert",
+        "mode": "simulated",
+        "simulated": true,
+        "status": "success",
+        "records": [
+          {
+            "lead_id": 1,
+            "status": "success",
+            "external_record_id": "sim-hubspot-dc24fca230",
+            "payload": {
+              "record_type": "contact",
+              "company_name": "QA E2E Widgets Ltd",
+              "contact_name": "Dana Buyer",
+              "email": "dana.buyer@example.com",
+              "phone": "+1 555 0100",
+              "industry": "SaaS",
+              "website": "",
+              "company_size": "120",
+              "annual_revenue": "$12M",
+              "lifecycle_stage": "qualified",
+              "owner_id": 1
+            },
+            "error": null
+          }
+        ],
+        "sync_log_ids": [
+          1
+        ],
+        "note": "Simulated CRM synchronisation. No Salesforce or HubSpot request was made; payloads and audit rows are locally generated for demonstration."
+      },
+      "ms": 30.0
+    },
+    {
+      "check": "GET /crm/sync-logs lists the sync log",
+      "status": "PASS",
+      "detail": [
+        {
+          "id": 1,
+          "lead_id": 1,
+          "provider": "hubspot",
+          "entity_type": "contact",
+          "operation": "upsert",
+          "status": "success",
+          "external_record_id": "sim-hubspot-dc24fca230",
+          "error_message": "",
+          "attempt_count": 1,
+          "created_at": "2026-12-08T09:47:05.705375"
+        }
+      ],
+      "ms": 13.0
+    },
+    {
+      "check": "A rep cannot delete a prospect (403)",
+      "status": "PASS",
+      "detail": {
+        "detail": "This action requires one of the roles: admin, manager.",
+        "code": "forbidden",
+        "meta": null
+      },
+      "ms": 8.7
+    },
+    {
+      "check": "A rep cannot create users (403)",
+      "status": "PASS",
+      "detail": {
+        "detail": "This action requires one of the roles: admin.",
+        "code": "forbidden",
+        "meta": null
+      },
+      "ms": 11.4
+    }
+  ],
+  "passed": 37,
+  "failed": 0,
+  "result": "PASS"
+}

@@ -399,6 +399,66 @@ def test_sign_in_failure_keeps_no_token(monkeypatch):
     assert api_compat.has_token() is False
 
 
+def test_register_posts_details_stores_token_and_never_sends_a_role(monkeypatch):
+    calls: list[dict] = []
+
+    def fake_post(url, **kwargs):
+        calls.append({"url": url, **kwargs})
+        return FakeResponse(201, {"access_token": "reg-token", "token_type": "bearer"})
+
+    monkeypatch.setattr(api_compat.requests, "post", fake_post)
+    ok, message = api_compat.register(
+        "http://api.local/", "new@user.test", "longpassword", "New User"
+    )
+    assert ok is True
+    assert message == ""
+    assert api_compat.get_token() == "reg-token"
+    assert calls[0]["url"] == "http://api.local/api/v1/auth/register"
+    assert calls[0]["json"] == {
+        "email": "new@user.test",
+        "password": "longpassword",
+        "full_name": "New User",
+    }
+    assert "role" not in calls[0]["json"]
+
+
+def test_register_failure_surfaces_detail_and_keeps_no_token(monkeypatch):
+    monkeypatch.setattr(
+        api_compat.requests,
+        "post",
+        lambda url, **kwargs: FakeResponse(
+            409,
+            {
+                "detail": "A user with this email already exists.",
+                "code": "user_exists",
+            },
+        ),
+    )
+    ok, message = api_compat.register("http://api.local", "dup@user.test", "longpassword")
+    assert ok is False
+    assert "already exists" in message
+    assert api_compat.has_token() is False
+
+
+def test_register_validation_errors_are_readable(monkeypatch):
+    payload = {
+        "detail": [
+            {
+                "loc": ["body", "email"],
+                "msg": "Enter a valid email address.",
+                "type": "value_error",
+            }
+        ]
+    }
+    monkeypatch.setattr(
+        api_compat.requests, "post", lambda url, **kwargs: FakeResponse(422, payload)
+    )
+    ok, message = api_compat.register("http://api.local", "bad", "longpassword")
+    assert ok is False
+    assert "email" in message
+    assert "Enter a valid email address." in message
+
+
 def test_undefined_conversion_and_pipeline_are_flagged():
     dashboard = api_compat.normalise_analytics(
         {

@@ -394,18 +394,26 @@ p, li, label, span {{ color: var(--sg-text); }}
     flex-wrap: wrap;
     gap: 0.6rem;
   }}
-  [data-testid="column"] {{
+  [data-testid="column"],
+  [data-testid="stColumn"] {{
     flex: 1 1 100% !important;
     width: 100% !important;
     min-width: 100% !important;
   }}
 
-  /* Keep tab strips and wide tables scrollable rather than clipped. */
+  /* Keep tab strips, code blocks and wide tables scrollable rather than clipped. */
   [data-testid="stTabs"] [data-baseweb="tab-list"] {{
     width: 100%;
     overflow-x: auto;
   }}
   [data-testid="stDataFrame"] {{ max-width: 100%; }}
+  [data-testid="stCode"],
+  pre,
+  code {{
+    max-width: 100%;
+    overflow-x: auto;
+    box-sizing: border-box;
+  }}
 
   /* Readable buttons and inputs on touch screens. */
   .stButton > button, .stFormSubmitButton > button {{ min-height: 42px; }}

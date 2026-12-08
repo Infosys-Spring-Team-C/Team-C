@@ -280,3 +280,32 @@ def test_providers_report_live_availability(client, rep, monkeypatch):
     providers = {row["provider"]: row for row in response.json()}
     assert providers["salesforce"]["live_sync_available"] is True
     assert providers["hubspot"]["live_sync_available"] is False
+
+
+def test_live_retry_succeeds_when_transport_recovers(client, lead, rep, db, monkeypatch):
+    from backend.routers import analytics
+    from backend.db import CRMSyncLog
+
+    transport = FakeTransport(
+        [
+            CRMTransportError("expired session", provider="salesforce", status_code=401),
+            {"external_record_id": "00Q-RETRY", "http_status": 201},
+        ]
+    )
+    monkeypatch.setattr(analytics, "transport_for", lambda provider: transport)
+
+    failed = client.post(
+        "/api/v1/crm/sync",
+        headers=rep,
+        json={"provider": "salesforce", "operation": "sync_contact", "lead_ids": [lead["id"]]},
+    )
+    assert failed.status_code == 502
+    log = db.query(CRMSyncLog).order_by(CRMSyncLog.id.desc()).first()
+    assert log.status == "failed"
+
+    retried = client.post(f"/api/v1/crm/sync-logs/{log.id}/retry", headers=rep)
+    assert retried.status_code == 200, retried.text
+    body = retried.json()
+    assert body["status"] == "success"
+    assert body["external_record_id"] == "00Q-RETRY"
+    assert body["attempt_count"] == 2

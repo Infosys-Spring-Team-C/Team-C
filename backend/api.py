@@ -100,6 +100,7 @@ def create_app() -> FastAPI:
             "database": database,
             "database_dialect": engine.dialect.name,
             "auth_enabled": settings.auth_enabled,
+            "registration_enabled": settings.auth_enabled and settings.allow_registration,
             **engine_info,
         }
 

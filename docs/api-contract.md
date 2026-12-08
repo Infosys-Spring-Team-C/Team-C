@@ -37,6 +37,10 @@ Response:
 Send `Authorization: Bearer <token>` on every other endpoint. Tokens are HS256 JWTs signed with
 `JWT_SECRET`; the default lifetime is 120 minutes (`ACCESS_TOKEN_MINUTES`).
 
+`POST /api/v1/auth/register` is public when `AUTH_ALLOW_REGISTRATION=true` (the default). It creates
+a `rep` account and returns a token. Administrators create higher-privilege accounts through
+`POST /api/v1/auth/users`.
+
 `GET /api/v1/health` is public. Everything else requires a valid token.
 
 ### 1.2 Roles
@@ -147,6 +151,18 @@ X-Page-Size: 50
 
 `200` -> token response. `401 invalid_credentials` for a wrong password, unknown user or inactive
 account. Response timing is equalised with a dummy hash so account existence is not leaked.
+
+### `POST /api/v1/auth/register` (public, when enabled)
+
+```json
+{"email": "new.user@example.com", "full_name": "New User", "password": "min-8-chars"}
+```
+
+`201` -> token response (`access_token`, `token_type`, `expires_in`) and the caller is signed in.
+The server assigns the `rep` role; a `role` field in the request is ignored, so self-registration
+cannot grant administrator rights. `409 user_exists` for a duplicate e-mail, `422` for an invalid
+e-mail or a password under 8 characters, `403 registration_disabled` when
+`AUTH_ALLOW_REGISTRATION=false`, and `400 auth_disabled` when `AUTH_ENABLED=false`.
 
 ### `GET /api/v1/auth/me`
 

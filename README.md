@@ -145,7 +145,9 @@ uvicorn main:app --reload
 
 Then open <http://127.0.0.1:8000/docs> for interactive OpenAPI documentation.
 
-The CLI prompts for the password; it is never echoed and never committed.
+The CLI prompts for the password; it is never echoed and never committed. The Streamlit sign-in
+screen can also create self-service accounts (role `rep`) while `AUTH_ALLOW_REGISTRATION=true`;
+set it to `false` to require an administrator for every account.
 
 ### First authenticated request
 
@@ -205,12 +207,13 @@ and set `FRONTEND_BACKEND_EMAIL` / `FRONTEND_BACKEND_PASSWORD` in `.env` for the
 
 ## 7. API summary
 
-Base prefix: `/api/v1`. All endpoints except `POST /auth/token` and `GET /health` require
-`Authorization: Bearer <token>`.
+Base prefix: `/api/v1`. All endpoints except `POST /auth/token`, `POST /auth/register` (when
+`AUTH_ALLOW_REGISTRATION=true`) and `GET /health` require `Authorization: Bearer <token>`.
 
 | Method | Path | Purpose |
 |---|---|---|
 | POST | `/auth/token` | OAuth2 password login |
+| POST | `/auth/register` | Self-service sign-up (role `rep`); returns a token |
 | GET | `/auth/me` | Current user |
 | GET/POST | `/auth/users` | List/create users (admin) |
 | PATCH | `/auth/users/{id}` | Change role/active flag (admin) |

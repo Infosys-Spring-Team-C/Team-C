@@ -1,0 +1,37 @@
+Self-service registration + end-to-end UI workflow - Streamlit (Playwright)
+==========================================================================
+Date:        8 December 2026
+Prepared by: Mohamed Isharak M - QA / Test Engineer
+Build:       main @ a2440b5 (registration + TC-SEC-007 alignment)
+Browser:     Chromium 1228 via Playwright 1.65 (headless)
+Scripts:     register_check.js (mobile 390x844), ui_flow_check.js (desktop 1280x950)
+
+register_check.js (390x844):
+- Login card renders; switching to "Create account" reveals the registration form.
+- Client-side validation: mismatched passwords -> the error "The two passwords do not match."
+  is shown.
+- Successful registration -> auto sign-in, the sign-in form is replaced, the user chip shows
+  the account with role "rep".
+- All six pages (Overview, Leads, Lead Intelligence, Outreach Studio, Conversations,
+  Analytics) visited through the in-content Page selector; document scrollWidth stayed at
+  390 for every page -> no horizontal page overflow; zero console errors.
+- Desktop 1280x950: in-content selector hidden (display:none), sidebar visible, sidebar
+  navigation works.
+
+ui_flow_check.js (1280x950):
+- Register -> auto sign in: PASS.
+- Create a prospect through the UI form -> toast "Prospect saved."; the company appears in
+  the directory table: PASS.
+- Analyse company -> section "Company intelligence" rendered: PASS.
+- Compute score -> section "Score factors" rendered: PASS.
+- Generate draft -> subject generated ("A question about ...'s priorities"): PASS.
+- Send email -> "E-mail sent to ..." through the file transport: PASS.
+- Summarise conversation -> "No summary yet" resolved: PASS.
+- Run simulated CRM sync -> card "Last simulated sync" rendered: PASS.
+- Load analytics -> 8 KPI labels rendered: PASS.
+- Console errors: none.
+
+Final result: PASS (9 UI steps).
+
+Raw evidence: docs/qa/evidence/2026-12-08-registration-e2e.json (machine readable),
+docs/qa/evidence/2026-12-08-browser-mobile.txt, docs/qa/evidence/2026-12-08-browser-desktop.txt.

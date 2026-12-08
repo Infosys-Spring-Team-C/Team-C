@@ -93,6 +93,46 @@ def login(base_url: str, email: str, password: str, timeout: float = DEFAULT_TIM
     return True, ""
 
 
+def register(
+    base_url: str,
+    email: str,
+    password: str,
+    full_name: str = "",
+    timeout: float = DEFAULT_TIMEOUT,
+) -> tuple[bool, str]:
+    """Create a self-service account and keep the returned token.
+
+    The backend assigns the ``rep`` role, so the caller cannot choose a role.
+    Credentials are never stored; only the token is kept in memory.
+    """
+    global _TOKEN
+    base = base_url.rstrip("/")
+    try:
+        response = requests.post(
+            f"{base}/api/v1/auth/register",
+            json={
+                "email": email,
+                "password": password,
+                "full_name": full_name,
+            },
+            timeout=timeout,
+        )
+    except requests.exceptions.ConnectionError:
+        return False, "Cannot connect to the backend server."
+    except requests.exceptions.Timeout:
+        return False, "The backend did not respond in time."
+    except Exception as exc:  # noqa: BLE001 - surfaced to the UI as text
+        return False, str(exc)
+
+    if response.status_code not in (200, 201):
+        return False, _detail(response) or "Registration failed."
+    token = (response.json() or {}).get("access_token")
+    if not token:
+        return False, "The backend returned no access token after registration."
+    _TOKEN = token
+    return True, ""
+
+
 def clear_token() -> None:
     """Forget the in-memory bearer token (sign-out)."""
     global _TOKEN
@@ -166,6 +206,19 @@ def _detail(response: requests.Response) -> str:
         detail = payload.get("detail")
         if isinstance(detail, dict):
             return str(detail.get("message") or detail.get("code") or detail)
+        if isinstance(detail, list):
+            messages: list[str] = []
+            for item in detail:
+                if isinstance(item, dict):
+                    location = ".".join(
+                        str(part) for part in (item.get("loc") or []) if part != "body"
+                    )
+                    message = str(item.get("msg") or item.get("type") or "invalid value")
+                    messages.append(f"{location}: {message}" if location else message)
+                else:
+                    messages.append(str(item))
+            if messages:
+                return "; ".join(messages)[:300]
         if detail:
             return str(detail)
     return str(payload)[:300]
