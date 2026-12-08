@@ -1,6 +1,6 @@
 # SalesGenie AI — Backend Service
 
-FastAPI backend for SalesGenie AI, an AI-assisted sales lead management and intelligence platform. The backend provides lead APIs, outreach and scoring services, CRM synchronization endpoints, and analytics APIs for the dashboard.
+FastAPI backend for SalesGenie AI, an AI-powered sales lead management and intelligence platform. The backend provides lead APIs, outreach and scoring services, CRM synchronization endpoints, and analytics APIs for the dashboard.
 
 **Backend owner:** M. Doran
 
@@ -154,19 +154,30 @@ Run only a specific API area:
 python -m pytest -q tests/test_leads.py
 python -m pytest -q tests/test_intelligence.py
 python -m pytest -q tests/test_crm.py
+python -m pytest -q tests/test_analytics.py
 ```
 
-The tests use SQLite and FastAPI dependency overrides, so they do not require a running PostgreSQL server or live CRM credentials. CRM tests cover the simulated adapter and do not validate external Salesforce or HubSpot API behavior.
+Latest full-suite result, recorded November 29, 2026:
+
+```text
+33 passed, 1 warning in 0.57s
+```
+
+Coverage includes lead CRUD and CSV import, outreach and scoring, CRM mapping and audit logging, analytics calculations, selected RBAC rules, GZip/process-time headers, and timeout responses. The timeout tests use a shortened test deadline and slow async stubs; they verify the timeout response path rather than measuring the production five-second SLA.
+
+The tests use SQLite and FastAPI dependency overrides, so they do not require a running PostgreSQL server or live CRM credentials. CRM tests cover the simulated adapter and do not validate external Salesforce or HubSpot API behavior. No PostgreSQL, live Grok/Gemini, full-system UAT, or deployment test result is represented by this suite.
 
 ## Project reports
 
 - [Milestone 1 report](reports/Milestone%201%20report.md)
 - [Milestone 2 report](reports/Milestone%202%20report.md)
 - [Milestone 3 report](reports/Milestone%203%20report.md)
+- [Milestone 4 report](reports/Milestone%204%20report.md)
 
 ## Known backend follow-up
 
 - Add Alembic migrations and a documented schema upgrade process.
+- Add persisted `Sales_Analytics` snapshots and define the response-time and sales-cycle metric calculations.
 - Implement provider-specific Salesforce and HubSpot adapters, OAuth credential lifecycle, retries, and external sandbox integration tests.
 - Define and implement conversation-summary persistence and APIs with the AI/ML and frontend teams.
 - Decide whether local deterministic outreach and scoring services will be replaced by production AI/ML providers.

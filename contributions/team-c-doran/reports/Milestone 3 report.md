@@ -2,8 +2,8 @@
 
 ## SalesGenie AI — Module 5: CRM Integration & External Synchronization
 
-**Author / Role:** M. Doran, Backend Developer\
-**Execution period in schedule:** October 31–November 10, 2026 (Days 20–30)\
+**Author / Role:** M. Doran, Backend Developer  
+**Execution period in schedule:** October 31–November 10, 2026 (Days 20–30)  
 **Target milestone and module:** Milestone 3 — Module 5 (CRM Integration & External Synchronization)
 
 ## 1. Document Header & Executive Summary
@@ -81,7 +81,7 @@ The CRM status route can provide simulated connectivity and recent local sync st
 
 ## 5. Integration Testing, QA & Demo Readiness
 
-### CRM test execution
+### CRM test execution 
 
 The CRM integration suite was run in the project virtual environment:
 

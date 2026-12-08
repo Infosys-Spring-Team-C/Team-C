@@ -9,8 +9,10 @@ os.environ["DATABASE_URL"] = "sqlite://"
 import csv
 import io
 from collections.abc import Generator
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
+import jwt
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, func, select
@@ -20,6 +22,8 @@ from sqlalchemy.pool import StaticPool
 from app.database import get_db
 from database.models import Base, Lead
 from main import app
+
+TEST_JWT_SECRET = "lead-api-test-secret-key-with-at-least-32-bytes"
 
 
 @pytest.fixture
@@ -46,8 +50,10 @@ def db_session_factory() -> Generator[sessionmaker[Session], None, None]:
 @pytest.fixture
 def client(
     db_session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> Generator[TestClient, None, None]:
     """Provide a client whose database dependency uses the test database."""
+    monkeypatch.setenv("JWT_SECRET_KEY", TEST_JWT_SECRET)
 
     def override_get_db() -> Generator[Session, None, None]:
         db = db_session_factory()
@@ -75,6 +81,20 @@ def _lead_payload(**overrides: Any) -> dict[str, Any]:
     }
     payload.update(overrides)
     return payload
+
+
+def _role_headers(role: str) -> dict[str, str]:
+    """Create a short-lived test token for a role-protected route."""
+    token = jwt.encode(
+        {
+            "sub": f"test-{role}",
+            "role": role,
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
+        },
+        TEST_JWT_SECRET,
+        algorithm="HS256",
+    )
+    return {"Authorization": f"Bearer {token}"}
 
 
 def test_create_lead_success(
@@ -188,12 +208,27 @@ def test_delete_lead(client: TestClient, db_session_factory: sessionmaker[Sessio
         db.commit()
         lead_id = lead.lead_id
 
-    deleted = client.delete(f"/leads/{lead_id}")
+    deleted = client.delete(f"/leads/{lead_id}", headers=_role_headers("manager"))
     missing = client.get(f"/leads/{lead_id}")
 
     assert deleted.status_code == 204
     assert deleted.content == b""
     assert missing.status_code == 404
+
+
+def test_delete_lead_requires_authorization(
+    client: TestClient, db_session_factory: sessionmaker[Session]
+) -> None:
+    """Lead deletion rejects requests without a valid bearer token."""
+    with db_session_factory() as db:
+        lead = Lead(**_lead_payload())
+        db.add(lead)
+        db.commit()
+        lead_id = lead.lead_id
+
+    response = client.delete(f"/leads/{lead_id}")
+
+    assert response.status_code == 401
 
 
 def test_csv_upload_and_deduplication(
