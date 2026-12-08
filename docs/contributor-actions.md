@@ -169,7 +169,7 @@ checklist in [`frontend-integration.md`](frontend-integration.md).
 
 - `PATCH /follow-ups/{id}` is not implemented; keep that list read-only.
 - `GET /leads` has no `status` filter; use `stage`.
-- `POST /outreach/send` returns `501` by design.
+- `POST /outreach/send` requires a configured transport: it returns `503 email_transport_not_configured` when delivery is disabled (the default) and `502 email_send_failed` on a transport error. Set `EMAIL_DELIVERY_MODE=smtp` (or `file` for offline verification) to enable delivery.
 
 If a screen needs a change, open an issue against Team-C rather than adding a client-side
 workaround that hides missing functionality.

@@ -220,8 +220,8 @@ These are not defects; they are facts the Streamlit implementation must respect.
 2. `id` values are serialised as **strings**.
 3. Three KPIs arrive as `{"value": null, "definition": "...", "pending_definition": true}`.
    The UI must render "not defined yet", never `0`.
-4. `POST /outreach/send` and `POST /crm/sync` return `501`. Disable or clearly label the
-   controls and show the returned `detail`.
+4. `POST /outreach/send` and `POST /crm/sync` return `501` in the 17 November build. **Superseded
+   for outreach/send** by the 8 December re-run above (`200`/`502`/`503`); `crm/sync` is unchanged.
 5. `conversion_probability` is `null` for the current engine. Do not display a probability
    gauge; display the score and the band with its note.
 6. AI output must be requested from the server. The frontend must not compute or post AI

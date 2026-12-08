@@ -7,6 +7,12 @@ This is the runbook for today's review. It lists exactly what to start, what to 
 screen should show, and which claims are deliberately *not* made. Every command and number below
 was executed on this machine on the date above.
 
+> **Later change (8 December 2026).** E-mail delivery is now implemented behind an opt-in
+> transport (`EMAIL_DELIVERY_MODE=disabled|smtp|file`; default `disabled`). The "Not
+> implemented / 501" row below describes the 5 November build; see
+> [`qa/evidence/2026-12-08-email-delivery.txt`](qa/evidence/2026-12-08-email-delivery.txt)
+> for the current, verified `file`-mode path. Real-inbox delivery is still not claimed.
+
 ---
 
 ## 1. What is in this build

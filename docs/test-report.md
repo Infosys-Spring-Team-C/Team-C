@@ -14,6 +14,14 @@ inferred or estimated.
 > schema-parity check between the generated DDL and the Alembic migration. Current numbers and
 > evidence are in [`qa/milestone-test-report.md`](qa/milestone-test-report.md) and
 > [`qa/regression-suite.md`](qa/regression-suite.md).
+>
+> **Current state (8 December 2026).** E-mail sending is now implemented behind an opt-in
+> transport (`EMAIL_DELIVERY_MODE=disabled|smtp|file`; default `disabled`). The `501` e-mail
+> rows below describe the 26 October build and are superseded by
+> [`qa/evidence/2026-12-08-email-delivery.txt`](qa/evidence/2026-12-08-email-delivery.txt),
+> [`qa/evidence/2026-12-08-email-transports.txt`](qa/evidence/2026-12-08-email-transports.txt)
+> and the updated [`api-contract.md`](api-contract.md). Real-inbox delivery has not been
+> verified.
 
 ---
 

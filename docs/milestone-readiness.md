@@ -20,7 +20,7 @@ review so the team does not overclaim.
 | AI intelligence (heuristic) | **Ready to demonstrate** | Deterministic, offline, tested for honesty and validation |
 | AI intelligence (external package) | **Ready to demonstrate with a live Groq key** | Package merged; six-operation gate passes 6/6 with `used_mock=false` on 17 November 2026 |
 | Outreach generation | **Ready to demonstrate** | Draft generation and persistence tested |
-| Email sending | **Not implemented** | Returns `501` by design |
+| Email sending | **Ready to demonstrate with a configured transport** | SMTP or file outbox; `disabled` (default) returns `503`; real-inbox delivery not verified |
 | Lead scoring | **Ready to demonstrate as heuristic** | Four factors, explainable, no fake probability |
 | Conversion probability | **Not implemented** | `null` with an uncalibrated band |
 | Analytics / dashboard data | **Ready to demonstrate, with null KPIs** | Undefined metrics flagged |
@@ -57,7 +57,8 @@ All of the following run from a clean checkout with no external credentials.
 5. **Import a CSV** and show the row-level report (imported, duplicates, invalid, skipped).
 6. **Duplicate detection** on create, update and import.
 7. **Generate company intelligence** and show facts vs hypotheses and the missing-information list.
-8. **Generate an outreach draft**, edit it, and show that "send" returns `501`.
+8. **Generate an outreach draft**, edit it, show `GET /outreach/delivery-status`, then send it in
+   `file` mode and open the written `.eml` (a `disabled` deployment returns `503`).
 9. **Score a lead**, show the four factors and the explicit "not a calibrated probability" note.
 10. **Summarise a conversation**, showing extracted action items and the uncertainty list.
 11. **Show analytics** with `null` for undefined KPIs and a definition string.

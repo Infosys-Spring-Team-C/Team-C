@@ -90,7 +90,7 @@ clear "your role cannot perform this action" message.
 | Dashboard | `GET /analytics`, `GET /follow-ups` | `null` metrics mean "not defined", not zero |
 | Lead Management | `GET/POST /leads`, `GET/PATCH/DELETE /leads/{id}`, `POST /leads/import`, `POST /leads/duplicate-check` | Use headers for pagination |
 | Lead Intelligence | `POST/GET /leads/{id}/insights` | Call POST with no body; do not send AI output |
-| Outreach Generator | `POST /outreach/generate`, `GET/POST /leads/{id}/outreach-drafts`, `PATCH /outreach/campaigns/{id}`, `POST .../mark-sent` | `POST /outreach/send` always returns 501 |
+| Outreach Generator | `POST /outreach/generate`, `GET/POST /leads/{id}/outreach-drafts`, `PATCH /outreach/campaigns/{id}`, `POST .../mark-sent`, `GET /outreach/delivery-status`, `POST /outreach/send` | `send` returns `503` when delivery is disabled and `502` on transport failure; check delivery-status first |
 | Lead Scoring | `POST/GET /leads/{id}/scores`, `GET /leads/{id}/scores/latest` | `conversion_probability` may be null |
 | Conversation Intelligence | `POST /conversations/summarize`, `GET/POST /leads/{id}/conversations` | Show `missing_or_uncertain` |
 | Follow-up | `GET /follow-ups`, `GET /recommendations/{lead_id}` | Read-only for now |
@@ -295,7 +295,7 @@ Input accepts both canonical values and aliases (`Closed Won`, `Won`, `New`, `Co
 |---|---|
 | `GET /leads` has no `status` filter (only `stage`, `industry`, `query`) | Filter by `stage`, or request the filter in an issue |
 | `PATCH /follow-ups/{id}` is missing | Keep the follow-up list read-only |
-| `POST /outreach/send` returns 501 | Show a clear "sending is not enabled in this build" message |
+| `POST /outreach/send` is disabled until a transport is configured | Check `GET /outreach/delivery-status`; when `configured=false`, show the returned `503` detail. When configured, `200` means delivered to the transport |
 | `conversion_probability` is null | Show the band + note, never a fake percentage |
 | CRM sync returns 501 | Show the failure and the sync-log entry; do not retry automatically |
 | No refresh endpoint for insights/scores | Call the POST endpoint again to create a new version |

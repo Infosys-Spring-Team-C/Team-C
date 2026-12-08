@@ -8,6 +8,11 @@ review.
 
 See [`CREDITS.md`](../CREDITS.md) for contributor attribution.
 
+> **Later change (8 December 2026).** Gap 2 below is closed by an opt-in delivery transport
+> (`EMAIL_DELIVERY_MODE=disabled|smtp|file`). The default stays `disabled`; the `file` and SMTP
+> paths are covered by [`qa/evidence/2026-12-08-email-transports.txt`](qa/evidence/2026-12-08-email-transports.txt).
+> Real-inbox delivery is not claimed.
+
 ---
 
 ## 1. Baseline

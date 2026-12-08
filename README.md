@@ -220,7 +220,8 @@ Base prefix: `/api/v1`. All endpoints except `POST /auth/token` and `GET /health
 | POST | `/leads/import` | CSV import with report |
 | POST/GET | `/leads/{id}/insights` | Generate / list company intelligence |
 | POST | `/outreach/generate` | Generate and persist a draft |
-| POST | `/outreach/send` | Always `501` (no transport) |
+| GET | `/outreach/delivery-status` | Report the configured e-mail transport |
+| POST | `/outreach/send` | Deliver via SMTP, or write `.eml` in `file` mode; `503` when disabled |
 | GET/POST | `/leads/{id}/outreach-drafts` | List / save drafts |
 | GET/PATCH | `/outreach/campaigns/{id}` | Read / edit a draft |
 | POST | `/outreach/campaigns/{id}/mark-sent` | Record manual sending |
