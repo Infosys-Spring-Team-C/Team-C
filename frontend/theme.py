@@ -166,12 +166,16 @@ p, li, label, span {{ color: var(--sg-text); }}
   border-radius: {RADIUS['lg']};
   padding: 1.15rem 1.25rem;
   box-shadow: 0 1px 2px rgba(41, 38, 58, 0.04);
+  /* Long company names, email subjects and API strings must wrap instead of
+     pushing a card wider than its column on a phone. */
+  overflow-wrap: anywhere;
 }}
 .sg-card-cream {{
   background: var(--sg-cream);
   border: 1px solid var(--sg-border);
   border-radius: {RADIUS['lg']};
   padding: 1.15rem 1.25rem;
+  overflow-wrap: anywhere;
 }}
 .sg-kpi {{
   background: var(--sg-surface);
@@ -183,6 +187,7 @@ p, li, label, span {{ color: var(--sg-text); }}
   width: 100%;
   box-sizing: border-box;
   box-shadow: 0 1px 2px rgba(41, 38, 58, 0.04);
+  overflow-wrap: anywhere;
 }}
 .sg-kpi-label {{
   font-size: 0.74rem;
@@ -196,7 +201,11 @@ p, li, label, span {{ color: var(--sg-text); }}
   font-weight: 700;
   line-height: 1.1;
   margin: 0.4rem 0 0.15rem 0;
+  overflow-wrap: anywhere;
 }}
+/* Long figures ("$1,240,500") step down a size so they never overflow a card.
+   Set from kpi() so the media queries below can still restyle them. */
+.sg-kpi-value-sm {{ font-size: 1.45rem; }}
 .sg-kpi-meta {{
   font-size: 0.78rem;
   color: var(--sg-muted);
@@ -212,6 +221,8 @@ p, li, label, span {{ color: var(--sg-text); }}
   font-size: 0.72rem;
   font-weight: 600;
   line-height: 1.5;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }}
 .sg-dot {{
   width: 7px; height: 7px; border-radius: 50%;
@@ -297,11 +308,19 @@ p, li, label, span {{ color: var(--sg-text); }}
 [data-testid="stTabs"] [data-baseweb="tab-border"] {{ display: none; }}
 
 /* ---------- Tables ---------- */
+/* The element toolbar (Show/hide columns, Download CSV, Search, Fullscreen)
+   is absolutely positioned 44px ABOVE the frame, so the frame must not clip
+   it — overflow:hidden here used to hide those buttons entirely.  The table
+   itself keeps its rounded corners by clipping its own inner wrapper. */
 [data-testid="stDataFrame"] {{
   border: 1px solid var(--sg-border);
   border-radius: {RADIUS['md']};
-  overflow: hidden;
+  overflow: visible;
   background: var(--sg-surface);
+}}
+[data-testid="stDataFrame"] > div:not([data-testid="stElementToolbar"]) {{
+  border-radius: {RADIUS['md']};
+  overflow: hidden;
 }}
 
 /* ---------- Expander ---------- */
@@ -367,56 +386,104 @@ p, li, label, span {{ color: var(--sg-text); }}
 }}
 .sg-scroll {{ max-height: 320px; overflow-y: auto; }}
 
+/* ---------- Kanban board ---------- */
+/* Horizontal pipeline scroller: visible scrollbar + snap so a thumb knows
+   there is more column to the right, and wrapping so long lead names inside
+   a 172px column never push the board wider than the screen. */
+.sg-kanban {{
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+  padding-bottom: 0.5rem;
+}}
+.sg-kanban::-webkit-scrollbar {{ height: 8px; }}
+.sg-kanban::-webkit-scrollbar-track {{ background: transparent; }}
+.sg-kanban::-webkit-scrollbar-thumb {{
+  background: #E2D5CB;
+  border-radius: 999px;
+}}
+.sg-kanban-column {{ scroll-snap-align: start; }}
+.sg-kanban-card {{ overflow-wrap: anywhere; }}
+
+/* ---------- Header status card ---------- */
+.sg-status-card {{ text-align: right; }}
+@media (max-width: 640px) {{
+  /* The header columns stack here, so a right-aligned card would float away
+     from the title it belongs to. */
+  .sg-status-card {{ text-align: left; }}
+}}
+
 @media (max-width: 900px) {{
   .block-container {{ padding: 1rem 1rem 2rem 1rem; }}
   .sg-page-title {{ font-size: 1.45rem; }}
 }}
 
-/* ---------- Mobile ---------- */
-/* The in-content page selector is the only navigation on a phone; hide it on
-   wider screens where the sidebar is visible. */
-@media (min-width: 641px) {{
+/* ---------- Mobile navigation ---------- */
+/* The in-content page selector is the only navigation below 769px, because
+   Streamlit keeps the sidebar off-canvas until then (verified: off-canvas at
+   <=768, permanently visible from 769).  Hiding it any earlier leaves
+   641-768px tablets with no way to move between pages. */
+@media (min-width: 769px) {{
   .st-key-mobile_nav {{ display: none !important; }}
 }}
-@media (max-width: 640px) {{
-  .block-container {{
-    padding: 0.75rem 0.7rem 3rem 0.7rem;
-    max-width: 100%;
-  }}
-  .sg-page-title {{ font-size: 1.28rem; }}
-  .sg-page-sub {{ font-size: 0.86rem; }}
-  .sg-kpi {{ min-height: 96px; padding: 0.8rem 0.85rem; }}
-  .sg-kpi-value {{ font-size: 1.5rem; }}
-  .sg-kpi-label {{ font-size: 0.68rem; }}
 
-  /* Stack Streamlit columns instead of squeezing them side by side. */
-  [data-testid="stHorizontalBlock"] {{
-    flex-wrap: wrap;
-    gap: 0.6rem;
-  }}
-  [data-testid="column"],
-  [data-testid="stColumn"] {{
-    flex: 1 1 100% !important;
-    width: 100% !important;
-    min-width: 100% !important;
-  }}
+/* ---------- Touch targets (phones and tablets) ---------- */
+/* Every control a finger has to hit grows to a comfortable size from 768px
+   down.  Layout stacking stays in the 640px block below so tablet columns
+   keep their side-by-side arrangement. */
+@media (max-width: 768px) {{
+  .stButton > button,
+  .stDownloadButton > button,
+  .stFormSubmitButton > button {{ min-height: 44px; }}
 
-  /* Keep tab strips, code blocks and wide tables scrollable rather than clipped. */
-  [data-testid="stTabs"] [data-baseweb="tab-list"] {{
-    width: 100%;
-    overflow-x: auto;
+  /* Text fields, textareas and the select box field. */
+  [data-testid="stTextInputField"],
+  [data-testid="stTextInputRootElement"],
+  [data-testid="stTextArea"] textarea,
+  [data-baseweb="input"],
+  [data-baseweb="textarea"] {{ min-height: 44px; }}
+  .stSelectbox [role="combobox"] {{ min-height: 44px; }}
+  .stSelectbox button[aria-label="Open"] {{
+    min-width: 44px;
+    min-height: 44px;
   }}
-  [data-testid="stDataFrame"] {{ max-width: 100%; }}
-  [data-testid="stCode"],
-  pre,
-  code {{
-    max-width: 100%;
-    overflow-x: auto;
-    box-sizing: border-box;
+  /* Dropdown rows in the closed select's list. */
+  [role="option"] {{ min-height: 44px; }}
+
+  /* Widget help "?" and the checkbox row are secondary but must stay tappable. */
+  [data-testid="stWidgetLabel"] button[aria-label^="Help"] {{
+    min-width: 40px;
+    min-height: 40px;
+  }}
+  [data-testid="stCheckbox"] label {{
+    min-height: 44px;
+    display: flex;
+    align-items: center;
   }}
 
-  /* Readable buttons and inputs on touch screens. */
-  .stButton > button, .stFormSubmitButton > button {{ min-height: 42px; }}
+  /* Chart / table / code-block action icons (Show data, Download, Search,
+     Fullscreen, Copy): 24px icons are untappable, so grow them to 40px. */
+  button[data-testid="stBaseButton-elementToolbar"] {{
+    min-width: 40px;
+    min-height: 40px;
+  }}
+  /* The table toolbar stops floating: an absolutely positioned bar sat 64px
+     over the frame and could cover the caption above it (or be clipped
+     entirely, which is how these buttons used to disappear).  In normal flow
+     it is always visible, right-aligned, and reserves its own space. */
+  [data-testid="stDataFrame"] {{
+    display: flex;
+    flex-direction: column;
+  }}
+  [data-testid="stDataFrame"] > [data-testid="stElementToolbar"] {{
+    position: static !important;
+    order: -1;
+    width: fit-content !important;
+    margin: 0 0 6px auto !important;
+    opacity: 1 !important;
+  }}
+
+  /* Heading anchors are hover affordances with no job on a touchscreen. */
+  a[aria-label="Link to heading"] {{ display: none; }}
 
   /* Radio toggles: full-width touch buttons instead of tiny desktop dots.
      Targets the BaseWeb radiogroup used by st.radio (auth mode toggle).
@@ -455,6 +522,46 @@ p, li, label, span {{ color: var(--sg-text); }}
     height: 17px;
     margin: 0;
     flex: none;
+  }}
+}}
+
+/* ---------- Phone layout (<=640px) ---------- */
+@media (max-width: 640px) {{
+  .block-container {{
+    padding: 0.75rem 0.7rem 3rem 0.7rem;
+    max-width: 100%;
+  }}
+  .sg-page-title {{ font-size: 1.28rem; }}
+  .sg-page-sub {{ font-size: 0.86rem; }}
+  .sg-kpi {{ min-height: 96px; padding: 0.8rem 0.85rem; }}
+  .sg-kpi-value {{ font-size: 1.5rem; }}
+  .sg-kpi-value-sm {{ font-size: 1.2rem; }}
+  .sg-kpi-label {{ font-size: 0.68rem; }}
+
+  /* Stack Streamlit columns instead of squeezing them side by side. */
+  [data-testid="stHorizontalBlock"] {{
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }}
+  [data-testid="column"],
+  [data-testid="stColumn"] {{
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    min-width: 100% !important;
+  }}
+
+  /* Keep tab strips, code blocks and wide tables scrollable rather than clipped. */
+  [data-testid="stTabs"] [data-baseweb="tab-list"] {{
+    width: 100%;
+    overflow-x: auto;
+  }}
+  [data-testid="stDataFrame"] {{ max-width: 100%; }}
+  [data-testid="stCode"],
+  pre,
+  code {{
+    max-width: 100%;
+    overflow-x: auto;
+    box-sizing: border-box;
   }}
 
   [data-testid="stSidebar"] {{ min-width: 264px; }}
@@ -510,11 +617,13 @@ def kpi(label: str, value, meta: str = "", tone: str = "neutral") -> str:
     color = TONE.get(tone, PALETTE["text"])
     meta_html = f'<div class="sg-kpi-meta">{esc(meta)}</div>' if meta else ""
     text = str(value)
-    size = "1.9rem" if len(text) <= 8 else "1.45rem"
+    # Long figures get a modifier class rather than an inline font-size: an
+    # inline style would beat the responsive .sg-kpi rules on every viewport.
+    cls = "sg-kpi-value" if len(text) <= 8 else "sg-kpi-value sg-kpi-value-sm"
     return (
         '<div class="sg-kpi">'
         f'<div class="sg-kpi-label">{esc(label)}</div>'
-        f'<div class="sg-kpi-value" style="color:{color};font-size:{size};">{esc(value)}</div>'
+        f'<div class="{cls}" style="color:{color};">{esc(value)}</div>'
         f"{meta_html}</div>"
     )
 
@@ -651,7 +760,8 @@ def kanban_board(columns: list[dict], empty: str = "None") -> str:
                 else ""
             )
             cards.append(
-                '<div style="background:#FFFFFF;border:1px solid #F0E3DA;'
+                '<div class="sg-kanban-card" style="background:#FFFFFF;'
+                'border:1px solid #F0E3DA;'
                 'border-radius:10px;padding:0.55rem 0.65rem;margin-bottom:0.45rem;">'
                 '<div style="font-weight:650;font-size:0.82rem;line-height:1.3;">'
                 f'{esc(card.get("title", ""))}</div>'
@@ -664,7 +774,7 @@ def kanban_board(columns: list[dict], empty: str = "None") -> str:
             f"{esc(empty)}</div>"
         )
         blocks.append(
-            '<div style="flex:0 0 172px;min-width:172px;">'
+            '<div class="sg-kanban-column" style="flex:0 0 172px;min-width:172px;">'
             '<div style="display:flex;align-items:center;justify-content:space-between;'
             'gap:6px;margin-bottom:0.45rem;">'
             '<span style="display:flex;align-items:center;gap:6px;font-size:0.78rem;'
@@ -678,7 +788,8 @@ def kanban_board(columns: list[dict], empty: str = "None") -> str:
             f"{body}</div></div>"
         )
     return (
-        '<div style="display:flex;gap:10px;overflow-x:auto;padding:0 0 0.5rem 0;">'
+        '<div class="sg-kanban" style="display:flex;gap:10px;overflow-x:auto;'
+        'padding:0 0 0.5rem 0;">'
         + "".join(blocks)
         + "</div>"
     )

@@ -361,13 +361,13 @@ def top_status(health_ok: bool, payload: dict) -> str:
                 f'<div class="sg-muted">Model: {esc(provider)} · {esc(model)}</div>'
             )
         return (
-            '<div class="sg-card-cream" style="text-align:right;">'
+            '<div class="sg-card-cream sg-status-card">'
             + theme.status_dot("Backend online", "success")
             + detail
             + "</div>"
         )
     return (
-        '<div class="sg-card-cream" style="text-align:right;">'
+        '<div class="sg-card-cream sg-status-card">'
         + theme.status_dot("Backend offline", "error")
         + '<div class="sg-muted" style="margin-top:4px;">Actions are disabled until it reconnects</div>'
         + "</div>"
@@ -757,7 +757,7 @@ def page_overview() -> None:
             for item in follow_ups[:4]:
                 st.markdown(
                     '<div class="sg-card" style="margin-bottom:0.6rem;">'
-                    f'<div style="display:flex;justify-content:space-between;gap:0.6rem;">'
+                    f'<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:0.6rem;">'
                     f'<span style="font-weight:650;font-size:0.9rem;">{esc(item.get("company_name"))}</span>'
                     f'{status_badge(item.get("priority", ""))}</div>'
                     f'<div class="sg-muted" style="margin-top:0.3rem;">{esc(item.get("action"))}</div>'
@@ -1206,7 +1206,7 @@ def page_intelligence() -> None:
     left, right = st.columns(2, gap="large")
     with left:
         st.markdown(
-            '<div class="sg-card"><div style="display:flex;justify-content:space-between;align-items:center;">'
+            '<div class="sg-card"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.4rem;">'
             '<div class="sg-kpi-label">Supplied facts</div>'
             + theme.badge("Backend record", "success")
             + "</div>"
@@ -1216,7 +1216,7 @@ def page_intelligence() -> None:
         )
     with right:
         st.markdown(
-            '<div class="sg-card"><div style="display:flex;justify-content:space-between;align-items:center;">'
+            '<div class="sg-card"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.4rem;">'
             '<div class="sg-kpi-label">Generated hypotheses</div>'
             + theme.badge("Validate in discovery", "warning")
             + "</div>"
@@ -1369,7 +1369,7 @@ def page_outreach() -> None:
 
             st.markdown(
                 '<div class="sg-card">'
-                '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.8rem;">'
+                '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:0.8rem;">'
                 '<div><div class="sg-kpi-label">Score</div>'
                 f'<div style="font-size:2.4rem;font-weight:700;line-height:1;color:{color};">'
                 f'{esc(value)}<span style="font-size:0.95rem;color:#777487;">/100</span></div>'
@@ -1406,7 +1406,7 @@ def page_outreach() -> None:
             )
             st.markdown(
                 '<div class="sg-card">'
-                f'<div style="display:flex;justify-content:space-between;align-items:center;">'
+                f'<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.4rem;">'
                 f'<span class="sg-kpi-label">Priority</span>'
                 f'{theme.badge(priority.capitalize() or "Unknown", tone)}</div>'
                 f'<div style="margin-top:0.6rem;font-weight:600;font-size:0.9rem;">'
@@ -2287,7 +2287,7 @@ PAGES = {
 
 # Narrow screens hide the sidebar and Streamlit's collapsed-sidebar control has
 # no visible hit area at phone widths.  This selector is the mobile navigation;
-# CSS hides it again from 641px upwards, where the sidebar is always available.
+# CSS hides it again from 769px upwards, where Streamlit keeps the sidebar open.
 _MOBILE_KEYS = [key for key, _label, _icon in NAV]
 _MOBILE_LABELS = {key: label for key, label, _icon in NAV}
 # Keep the selector in step only when the page changed elsewhere (a sidebar

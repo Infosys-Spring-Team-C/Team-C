@@ -1,0 +1,824 @@
+{
+  "320x700": {
+    "nav": {
+      "mobileNav": true,
+      "sidebar": false,
+      "sbWidth": 264
+    },
+    "pages": {
+      "overview": {
+        "vw": 320,
+        "scrollW": 320,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [
+          "Show data",
+          "Download as PNG",
+          "Copy Vega-Lite spec",
+          "Fullscreen"
+        ],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      },
+      "leads": {
+        "vw": 320,
+        "scrollW": 320,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      },
+      "intelligence": {
+        "vw": 320,
+        "scrollW": 320,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      },
+      "outreach": {
+        "vw": 320,
+        "scrollW": 320,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [],
+        "toolbars": []
+      },
+      "conversations": {
+        "vw": 320,
+        "scrollW": 320,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          },
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      },
+      "analytics": {
+        "vw": 320,
+        "scrollW": 320,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [
+          "Show data",
+          "Download as PNG",
+          "Copy Vega-Lite spec",
+          "Fullscreen"
+        ],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      }
+    },
+    "login": {
+      "vw": 320,
+      "scrollW": 320,
+      "overflow": 0,
+      "offenders": [],
+      "small": [],
+      "hoverOnly": [
+        "Show data",
+        "Download as PNG",
+        "Copy Vega-Lite spec",
+        "Fullscreen"
+      ],
+      "toolbars": [
+        {
+          "label": "Show/hide columns",
+          "w": 40,
+          "h": 40,
+          "clipped": null
+        }
+      ]
+    },
+    "consoleErrors": []
+  },
+  "360x800": {
+    "nav": {
+      "mobileNav": true,
+      "sidebar": false,
+      "sbWidth": 264
+    },
+    "pages": {
+      "overview": {
+        "vw": 360,
+        "scrollW": 360,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [
+          "Show data",
+          "Download as PNG",
+          "Copy Vega-Lite spec",
+          "Fullscreen"
+        ],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      },
+      "leads": {
+        "vw": 360,
+        "scrollW": 360,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      },
+      "intelligence": {
+        "vw": 360,
+        "scrollW": 360,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      },
+      "outreach": {
+        "vw": 360,
+        "scrollW": 360,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [],
+        "toolbars": []
+      },
+      "conversations": {
+        "vw": 360,
+        "scrollW": 360,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          },
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      },
+      "analytics": {
+        "vw": 360,
+        "scrollW": 360,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [
+          "Show data",
+          "Download as PNG",
+          "Copy Vega-Lite spec",
+          "Fullscreen"
+        ],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      }
+    },
+    "login": {
+      "vw": 360,
+      "scrollW": 360,
+      "overflow": 0,
+      "offenders": [],
+      "small": [],
+      "hoverOnly": [
+        "Show data",
+        "Download as PNG",
+        "Copy Vega-Lite spec",
+        "Fullscreen"
+      ],
+      "toolbars": [
+        {
+          "label": "Show/hide columns",
+          "w": 40,
+          "h": 40,
+          "clipped": null
+        }
+      ]
+    },
+    "consoleErrors": []
+  },
+  "375x812": {
+    "nav": {
+      "mobileNav": true,
+      "sidebar": false,
+      "sbWidth": 264
+    },
+    "pages": {
+      "overview": {
+        "vw": 375,
+        "scrollW": 375,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [
+          "Show data",
+          "Download as PNG",
+          "Copy Vega-Lite spec",
+          "Fullscreen"
+        ],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      },
+      "leads": {
+        "vw": 375,
+        "scrollW": 375,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      },
+      "intelligence": {
+        "vw": 375,
+        "scrollW": 375,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      },
+      "outreach": {
+        "vw": 375,
+        "scrollW": 375,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [],
+        "toolbars": []
+      },
+      "conversations": {
+        "vw": 375,
+        "scrollW": 375,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          },
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      },
+      "analytics": {
+        "vw": 375,
+        "scrollW": 375,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [
+          "Show data",
+          "Download as PNG",
+          "Copy Vega-Lite spec",
+          "Fullscreen"
+        ],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      }
+    },
+    "login": {
+      "vw": 375,
+      "scrollW": 375,
+      "overflow": 0,
+      "offenders": [],
+      "small": [],
+      "hoverOnly": [
+        "Show data",
+        "Download as PNG",
+        "Copy Vega-Lite spec",
+        "Fullscreen"
+      ],
+      "toolbars": [
+        {
+          "label": "Show/hide columns",
+          "w": 40,
+          "h": 40,
+          "clipped": null
+        }
+      ]
+    },
+    "consoleErrors": []
+  },
+  "390x844": {
+    "nav": {
+      "mobileNav": true,
+      "sidebar": false,
+      "sbWidth": 264
+    },
+    "pages": {
+      "overview": {
+        "vw": 390,
+        "scrollW": 390,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [
+          "Show data",
+          "Download as PNG",
+          "Copy Vega-Lite spec",
+          "Fullscreen"
+        ],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      },
+      "leads": {
+        "vw": 390,
+        "scrollW": 390,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      },
+      "intelligence": {
+        "vw": 390,
+        "scrollW": 390,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      },
+      "outreach": {
+        "vw": 390,
+        "scrollW": 390,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [],
+        "toolbars": []
+      },
+      "conversations": {
+        "vw": 390,
+        "scrollW": 390,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          },
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      },
+      "analytics": {
+        "vw": 390,
+        "scrollW": 390,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [
+          "Show data",
+          "Download as PNG",
+          "Copy Vega-Lite spec",
+          "Fullscreen"
+        ],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      }
+    },
+    "login": {
+      "vw": 390,
+      "scrollW": 390,
+      "overflow": 0,
+      "offenders": [],
+      "small": [],
+      "hoverOnly": [
+        "Show data",
+        "Download as PNG",
+        "Copy Vega-Lite spec",
+        "Fullscreen"
+      ],
+      "toolbars": [
+        {
+          "label": "Show/hide columns",
+          "w": 40,
+          "h": 40,
+          "clipped": null
+        }
+      ]
+    },
+    "consoleErrors": []
+  },
+  "414x896": {
+    "nav": {
+      "mobileNav": true,
+      "sidebar": false,
+      "sbWidth": 264
+    },
+    "pages": {
+      "overview": {
+        "vw": 414,
+        "scrollW": 414,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [
+          "Show data",
+          "Download as PNG",
+          "Copy Vega-Lite spec",
+          "Fullscreen"
+        ],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      },
+      "leads": {
+        "vw": 414,
+        "scrollW": 414,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      },
+      "intelligence": {
+        "vw": 414,
+        "scrollW": 414,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      },
+      "outreach": {
+        "vw": 414,
+        "scrollW": 414,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [],
+        "toolbars": []
+      },
+      "conversations": {
+        "vw": 414,
+        "scrollW": 414,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          },
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      },
+      "analytics": {
+        "vw": 414,
+        "scrollW": 414,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [
+          "Show data",
+          "Download as PNG",
+          "Copy Vega-Lite spec",
+          "Fullscreen"
+        ],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      }
+    },
+    "login": {
+      "vw": 414,
+      "scrollW": 414,
+      "overflow": 0,
+      "offenders": [],
+      "small": [],
+      "hoverOnly": [
+        "Show data",
+        "Download as PNG",
+        "Copy Vega-Lite spec",
+        "Fullscreen"
+      ],
+      "toolbars": [
+        {
+          "label": "Show/hide columns",
+          "w": 40,
+          "h": 40,
+          "clipped": null
+        }
+      ]
+    },
+    "consoleErrors": []
+  },
+  "768x1024": {
+    "nav": {
+      "mobileNav": true,
+      "sidebar": false,
+      "sbWidth": 1
+    },
+    "pages": {
+      "overview": {
+        "vw": 768,
+        "scrollW": 768,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [
+          "Show data",
+          "Download as PNG",
+          "Copy Vega-Lite spec",
+          "Fullscreen"
+        ],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      },
+      "leads": {
+        "vw": 768,
+        "scrollW": 768,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      },
+      "intelligence": {
+        "vw": 768,
+        "scrollW": 768,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      },
+      "outreach": {
+        "vw": 768,
+        "scrollW": 768,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [],
+        "toolbars": []
+      },
+      "conversations": {
+        "vw": 768,
+        "scrollW": 768,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          },
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      },
+      "analytics": {
+        "vw": 768,
+        "scrollW": 768,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [
+          "Show data",
+          "Download as PNG",
+          "Copy Vega-Lite spec",
+          "Fullscreen"
+        ],
+        "toolbars": [
+          {
+            "label": "Show/hide columns",
+            "w": 40,
+            "h": 40,
+            "clipped": null
+          }
+        ]
+      }
+    },
+    "login": {
+      "vw": 768,
+      "scrollW": 768,
+      "overflow": 0,
+      "offenders": [],
+      "small": [],
+      "hoverOnly": [
+        "Show data",
+        "Download as PNG",
+        "Copy Vega-Lite spec",
+        "Fullscreen"
+      ],
+      "toolbars": [
+        {
+          "label": "Show/hide columns",
+          "w": 40,
+          "h": 40,
+          "clipped": null
+        }
+      ]
+    },
+    "consoleErrors": []
+  },
+  "1280x950": {
+    "nav": null,
+    "pages": {},
+    "fatal": "TimeoutError: page.waitForFunction: Timeout 60000ms exceeded.",
+    "consoleErrors": []
+  }
+}

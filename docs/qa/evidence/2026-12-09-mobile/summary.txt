@@ -1,0 +1,40 @@
+SalesGenie AI — Mobile Responsiveness QA Evidence
+Date: 2026-12-09
+Tester: automated Playwright (Chromium) multi-viewport audit + manual visual review
+
+VIEWPORTS TESTED (all passing)
+  320x700   phone (iPhone SE class)   PASS
+  360x800   phone (Android class)     PASS
+  375x812   phone (iPhone class)      PASS
+  390x844   phone (iPhone 12 class)   PASS  (primary; top + bottom captures)
+  414x896   phone (Plus class)        PASS
+  768x1024  tablet (portrait)         PASS
+  1280x950  desktop                   PASS
+
+PER-PAGE (each viewport): Overview, Leads, Lead Intelligence, Outreach Studio,
+Conversations, Analytics + login screen.
+
+CHECKS PER PAGE
+  - horizontal overflow (scrollWidth - clientWidth) ......... 0 px everywhere
+  - console / page errors ................................... 0 everywhere
+  - touch targets < 40px (touch viewports, visible states) .. 0 everywhere
+  - element toolbars clipped by overflow:hidden ............. none
+  - mobile nav present <=768 / sidebar present >=769 ........ correct
+  - nav dropdown option row height ......................... 44px (320 & 390)
+
+FILES IN THIS FOLDER
+  <viewport>-<page>.png     curated screenshots (login, key pages, page bottoms)
+  verify-toolbar-analytics.png  in-flow table toolbar close-up (390)
+  results-final2.json       full machine-readable audit (7 viewports)
+  results-desk3.json        desktop audit (1280) after harness readiness fix
+
+NOTE ON HARNESS FIXES (test-only, not app defects)
+  - readiness check matched sidebar buttons by prefix; Streamlit includes the
+    icon ligature in textContent ("dashboardOverview"), now substring match.
+  - desktop nav loop closed the sidebar after each hop and could not reopen
+    it; sidebar now stays open (its natural desktop state).
+
+NOTE ON DESKTOP "SMALL" TARGETS IN results-desk3.json
+  Inputs/Select-Open buttons report 36-38px at 1280: Streamlit desktop
+  defaults, unchanged (mouse pointer targets). Touch-size rules apply at
+  <=768 by design so desktop visuals are not altered.

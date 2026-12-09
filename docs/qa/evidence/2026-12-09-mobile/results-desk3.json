@@ -1,0 +1,338 @@
+{
+  "1280x950": {
+    "nav": {
+      "mobileNav": false,
+      "sidebar": true,
+      "sbWidth": 300
+    },
+    "pages": {
+      "overview": {
+        "vw": 1280,
+        "scrollW": 1280,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [
+          "Link to heading",
+          "Show data",
+          "Download as PNG",
+          "Copy Vega-Lite spec",
+          "Fullscreen",
+          "Show/hide columns",
+          "Download as CSV",
+          "Search"
+        ],
+        "toolbars": []
+      },
+      "leads": {
+        "vw": 1280,
+        "scrollW": 1280,
+        "overflow": 0,
+        "offenders": [],
+        "small": [
+          {
+            "tag": "INPUT",
+            "text": "Search",
+            "w": 450,
+            "h": 36
+          },
+          {
+            "tag": "INPUT",
+            "text": "All industries",
+            "w": 160,
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Open",
+            "w": 32,
+            "h": 38
+          },
+          {
+            "tag": "INPUT",
+            "text": "All stages",
+            "w": 160,
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Open",
+            "w": 32,
+            "h": 38
+          }
+        ],
+        "hoverOnly": [
+          "Link to heading",
+          "Show/hide columns",
+          "Download as CSV",
+          "Search",
+          "Fullscreen"
+        ],
+        "toolbars": []
+      },
+      "intelligence": {
+        "vw": 1280,
+        "scrollW": 1280,
+        "overflow": 0,
+        "offenders": [],
+        "small": [
+          {
+            "tag": "INPUT",
+            "text": "#11 - Vanguard Fintech",
+            "w": 869,
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Open",
+            "w": 32,
+            "h": 38
+          }
+        ],
+        "hoverOnly": [
+          "Link to heading",
+          "Show/hide columns",
+          "Download as CSV",
+          "Search",
+          "Fullscreen"
+        ],
+        "toolbars": []
+      },
+      "outreach": {
+        "vw": 1280,
+        "scrollW": 1280,
+        "overflow": 0,
+        "offenders": [],
+        "small": [
+          {
+            "tag": "INPUT",
+            "text": "#11 - Vanguard Fintech",
+            "w": 869,
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Open",
+            "w": 32,
+            "h": 38
+          },
+          {
+            "tag": "INPUT",
+            "text": "Professional",
+            "w": 124,
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Open",
+            "w": 32,
+            "h": 38
+          },
+          {
+            "tag": "INPUT",
+            "text": "medium",
+            "w": 124,
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Open",
+            "w": 32,
+            "h": 38
+          },
+          {
+            "tag": "INPUT",
+            "text": "Cold Email",
+            "w": 124,
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Open",
+            "w": 32,
+            "h": 38
+          },
+          {
+            "tag": "INPUT",
+            "text": "start a discovery conversation",
+            "w": 536,
+            "h": 36
+          },
+          {
+            "tag": "INPUT",
+            "text": "SalesGenie AI - AI sales assis",
+            "w": 536,
+            "h": 36
+          },
+          {
+            "tag": "INPUT",
+            "text": "Fintech",
+            "w": 251,
+            "h": 36
+          },
+          {
+            "tag": "INPUT",
+            "text": "Would a short conversation nex",
+            "w": 251,
+            "h": 36
+          },
+          {
+            "tag": "INPUT",
+            "text": "Boost Partner Visibility & Mea",
+            "w": 568,
+            "h": 36
+          }
+        ],
+        "hoverOnly": [
+          "Link to heading"
+        ],
+        "toolbars": []
+      },
+      "conversations": {
+        "vw": 1280,
+        "scrollW": 1280,
+        "overflow": 0,
+        "offenders": [],
+        "small": [
+          {
+            "tag": "INPUT",
+            "text": "#11 - Vanguard Fintech",
+            "w": 869,
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Open",
+            "w": 32,
+            "h": 38
+          },
+          {
+            "tag": "INPUT",
+            "text": "Call",
+            "w": 385,
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Open",
+            "w": 32,
+            "h": 38
+          },
+          {
+            "tag": "INPUT",
+            "text": "Salesforce",
+            "w": 386,
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Open",
+            "w": 32,
+            "h": 38
+          },
+          {
+            "tag": "INPUT",
+            "text": "Contact added / updated",
+            "w": 386,
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Open",
+            "w": 32,
+            "h": 38
+          },
+          {
+            "tag": "LABEL",
+            "text": "on",
+            "w": 223,
+            "h": 21
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Help for Simulate sync (local ",
+            "w": 16,
+            "h": 16
+          }
+        ],
+        "hoverOnly": [
+          "Link to heading",
+          "Show/hide columns",
+          "Download as CSV",
+          "Search",
+          "Fullscreen"
+        ],
+        "toolbars": []
+      },
+      "analytics": {
+        "vw": 1280,
+        "scrollW": 1280,
+        "overflow": 0,
+        "offenders": [],
+        "small": [],
+        "hoverOnly": [
+          "Link to heading",
+          "Show data",
+          "Download as PNG",
+          "Copy Vega-Lite spec",
+          "Fullscreen",
+          "Show/hide columns",
+          "Download as CSV",
+          "Search"
+        ],
+        "toolbars": []
+      }
+    },
+    "login": {
+      "vw": 1280,
+      "scrollW": 1280,
+      "overflow": 0,
+      "offenders": [],
+      "small": [
+        {
+          "tag": "BUTTON",
+          "text": "Show data",
+          "w": 24,
+          "h": 24
+        },
+        {
+          "tag": "BUTTON",
+          "text": "Download as PNG",
+          "w": 24,
+          "h": 24
+        },
+        {
+          "tag": "BUTTON",
+          "text": "Copy Vega-Lite spec",
+          "w": 24,
+          "h": 24
+        },
+        {
+          "tag": "BUTTON",
+          "text": "Fullscreen",
+          "w": 24,
+          "h": 24
+        }
+      ],
+      "hoverOnly": [
+        "Link to heading",
+        "Show data",
+        "Download as PNG",
+        "Copy Vega-Lite spec",
+        "Fullscreen",
+        "Show/hide columns",
+        "Download as CSV",
+        "Search"
+      ],
+      "toolbars": [
+        {
+          "label": "Show data",
+          "w": 24,
+          "h": 24,
+          "clipped": null
+        }
+      ]
+    },
+    "consoleErrors": []
+  }
+}
