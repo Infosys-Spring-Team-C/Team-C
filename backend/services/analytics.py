@@ -175,6 +175,23 @@ def compute_analytics(db: Session, settings: Settings) -> AnalyticsResponse:
     ]
     pipeline_value = round(sum(open_amounts), 2) if open_amounts else None
 
+    # Same parsing and same open-stage scope as the pipeline-value KPI, split
+    # per stage so the chart always sums back to the headline number.
+    value_by_stage: dict[str, float] = {}
+    for lead in leads:
+        if lead.lifecycle_stage not in OPEN_STAGES:
+            continue
+        amount = parse_revenue_amount(lead.annual_revenue)
+        if amount is not None:
+            value_by_stage[lead.lifecycle_stage] = (
+                value_by_stage.get(lead.lifecycle_stage, 0.0) + amount
+            )
+    pipeline_value_by_stage = [
+        {"stage": stage, "value": round(value_by_stage[stage], 2)}
+        for stage in OPEN_STAGES
+        if value_by_stage.get(stage)
+    ]
+
     first_interactions = dict(
         db.execute(
             select(SalesInteraction.lead_id, func.min(SalesInteraction.interaction_date))
@@ -232,6 +249,7 @@ def compute_analytics(db: Session, settings: Settings) -> AnalyticsResponse:
         pipeline_distribution=pipeline,
         lead_score_distribution=score_distribution,
         activity_trend=trend,
+        pipeline_value_by_stage=pipeline_value_by_stage,
         follow_up_tasks=len(follow_ups),
     )
 

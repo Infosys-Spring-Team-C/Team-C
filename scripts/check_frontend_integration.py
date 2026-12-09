@@ -128,9 +128,22 @@ def main() -> int:
         json_data={"lead_id": lead_id, "recipient_email": f"dana.{tag}@smoke.test",
                    "subject": "Hi", "body": "Hello"},
     )
-    record("send email is honestly unavailable",
-           (not ok) and send.get("configured") is False and send.get("success") is False,
-           str(send.get("message", ""))[:60])
+    # Since 6f4c09a the backend records the campaign and returns
+    # recipient/subject for the frontend's mailto: redirect; no SMTP or file
+    # delivery happens server-side.  Assert exactly that contract so a silent
+    # return of real server-side sending fails this check.
+    mailto_message = str(send.get("message", "")).lower()
+    record(
+        "send email returns mailto redirect (no server send)",
+        bool(
+            ok
+            and send.get("success") is True
+            and send.get("recipient") == f"dana.{tag}@smoke.test"
+            and send.get("subject") == "Hi"
+            and "mailto" in mailto_message
+        ),
+        str(send.get("message", ""))[:60],
+    )
 
     ok, bulk = api_compat.api_post(
         base,

@@ -311,6 +311,7 @@ def normalise_lead(raw: dict[str, Any]) -> dict[str, Any]:
         "user_research": raw.get("user_research", ""),
         "pain_points": raw.get("pain_points", ""),
         "annual_revenue": raw.get("annual_revenue", ""),
+        "lead_source": raw.get("lead_source", ""),
         "website": raw.get("website", ""),
     }
 
@@ -495,9 +496,12 @@ def normalise_analytics(raw: dict[str, Any], leads: list[dict[str, Any]]) -> dic
         return metric.get("value") is not None and not metric.get("pending_definition", False)
 
     industries: dict[str, int] = {}
+    sources: dict[str, int] = {}
     for lead in leads:
         key = str(lead.get("industry") or "Unknown").strip() or "Unknown"
         industries[key] = industries.get(key, 0) + 1
+        source = str(lead.get("lead_source") or "Not set").strip() or "Not set"
+        sources[source] = sources.get(source, 0) + 1
 
     return {
         "total_leads": raw.get("total_leads", len(leads)),
@@ -530,6 +534,8 @@ def normalise_analytics(raw: dict[str, Any], leads: list[dict[str, Any]]) -> dic
         "activity_trend": raw.get("activity_trend") or [],
         "follow_up_tasks": raw.get("follow_up_tasks", 0),
         "industry_distribution": industries,
+        "source_distribution": sources,
+        "pipeline_value_by_stage": raw.get("pipeline_value_by_stage") or [],
         "average_lead_score": raw.get("average_lead_score"),
         "is_demo": raw.get("is_demo", False),
         "source": raw.get("source", ""),

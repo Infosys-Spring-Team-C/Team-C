@@ -420,6 +420,9 @@ class AnalyticsResponse(BaseModel):
     pipeline_distribution: list[dict[str, Any]]
     lead_score_distribution: list[dict[str, Any]]
     activity_trend: list[dict[str, Any]]
+    #: Open-stage split of ``pipeline_value``; parses with the same rules, so
+    #: the parts always sum back to the headline metric (no second formula).
+    pipeline_value_by_stage: list[dict[str, Any]] = Field(default_factory=list)
     follow_up_tasks: int
 
 

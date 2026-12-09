@@ -2228,6 +2228,79 @@ def page_analytics() -> None:
             theme.empty_state("No activity data", "The trend appears once leads exist.")
 
     st.write("")
+    left, right = st.columns(2, gap="large")
+    with left:
+        theme.section("Leads by industry", "Where the directory is concentrated")
+        industries = analytics.get("industry_distribution") or {}
+        if isinstance(industries, dict) and industries:
+            ordered = sorted(industries.items(), key=lambda item: item[1], reverse=True)
+            rows = ordered[:8]
+            other = sum(count for _, count in ordered[8:])
+            if other:
+                rows = rows + [("Other", other)]
+            frame = pd.DataFrame(rows, columns=["Industry", "Leads"])
+            st.bar_chart(frame, x="Industry", y="Leads", color="#E08D57", height=260)
+        else:
+            theme.empty_state(
+                "No industry data", "The breakdown appears once leads exist."
+            )
+
+    with right:
+        theme.section("Leads by source", "How prospects entered the pipeline")
+        sources = analytics.get("source_distribution") or {}
+        if isinstance(sources, dict) and sources:
+            ordered = sorted(sources.items(), key=lambda item: item[1], reverse=True)
+            frame = pd.DataFrame(ordered, columns=["Source", "Leads"])
+            st.bar_chart(frame, x="Source", y="Leads", color="#F4B98F", height=260)
+        else:
+            theme.empty_state(
+                "No source data", "The breakdown appears once leads exist."
+            )
+
+    st.write("")
+    left, right = st.columns(2, gap="large")
+    with left:
+        theme.section(
+            "Pipeline value by stage",
+            "Open stages only; same parsing as the headline KPI",
+        )
+        value_rows = analytics.get("pipeline_value_by_stage") or []
+        if value_rows:
+            frame = pd.DataFrame(value_rows)
+            frame["stage"] = frame["stage"].map(
+                lambda value: STAGE_LABELS.get(value, str(value).title())
+            )
+            st.bar_chart(frame, x="stage", y="value", color="#398568", height=260)
+        else:
+            theme.empty_state(
+                "No parseable revenue",
+                "Add annual-revenue amounts to open leads to populate this chart.",
+            )
+
+    with right:
+        theme.section("Engagement activity", "Stored campaigns, interactions and tasks")
+        engagement = pd.DataFrame(
+            {
+                "Activity": ["Campaigns", "Sent", "Interactions", "Follow-ups"],
+                "Count": [
+                    analytics.get("emails_generated", 0),
+                    analytics.get("emails_sent", 0),
+                    analytics.get("calls_done", 0),
+                    analytics.get("follow_up_tasks", 0),
+                ],
+            }
+        )
+        if engagement["Count"].sum():
+            st.bar_chart(
+                engagement, x="Activity", y="Count", color="#B77935", height=260
+            )
+        else:
+            theme.empty_state(
+                "No engagement yet",
+                "Campaigns, interactions and tasks appear here once logged.",
+            )
+
+    st.write("")
     theme.section("Follow-ups", "Derived from stored scores; read-only by design")
     follow_ups = load_follow_ups()
     if follow_ups:
