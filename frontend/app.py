@@ -14,6 +14,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+import altair as alt
 import pandas as pd
 import streamlit as st
 
@@ -1127,13 +1128,33 @@ def page_intelligence() -> None:
         label, tone = band_for(value)
         color = theme.TONE[tone] if tone in theme.TONE else theme.PALETTE["text"]
         probability = score.get("conversion_probability")
-        if probability is None:
-            probability_display = "n/a"
-            probability_note = "No calibrated model configured"
-        else:
+        band = str(score.get("probability_band") or "").strip().lower()
+        band_titles = {"high": "High", "medium": "Medium", "low": "Low"}
+        if probability is not None:
             numeric = float(probability)
+            probability_label = "Conversion probability"
             probability_display = f"{numeric * 100:.1f}%" if numeric <= 1 else f"{numeric:.1f}%"
             probability_note = "Reported by the backend"
+            probability_color = theme.PALETTE["text"]
+        elif band in band_titles:
+            # No calibrated model exists (SRS D-10), so show the engine's
+            # uncalibrated band instead of a bare "n/a" - labelled as what
+            # it is, never as a statistical probability.
+            probability_label = "Conversion outlook"
+            probability_display = f"{band_titles[band]} band"
+            probability_note = "Uncalibrated heuristic band, not a statistical probability"
+            probability_color = (
+                theme.PALETTE["success"]
+                if band == "high"
+                else theme.PALETTE["warning"]
+                if band == "medium"
+                else theme.PALETTE["muted"]
+            )
+        else:
+            probability_label = "Conversion probability"
+            probability_display = "n/a"
+            probability_note = "No calibrated model configured"
+            probability_color = theme.PALETTE["text"]
 
         st.markdown(
             '<div class="sg-card" style="display:flex;gap:2.2rem;flex-wrap:wrap;align-items:flex-start;">'
@@ -1141,8 +1162,9 @@ def page_intelligence() -> None:
             f'<div style="font-size:2.9rem;font-weight:700;line-height:1;color:{color};">'
             f'{esc(value)}<span style="font-size:1rem;color:#777487;">/100</span></div>'
             f'<div style="margin-top:0.4rem;">{theme.badge(label, tone)}</div></div>'
-            f'<div><div class="sg-kpi-label">Conversion probability</div>'
-            f'<div style="font-size:1.5rem;font-weight:700;margin-top:0.2rem;">{esc(probability_display)}</div>'
+            f'<div><div class="sg-kpi-label">{esc(probability_label)}</div>'
+            f'<div style="font-size:1.5rem;font-weight:700;margin-top:0.2rem;color:{probability_color};">'
+            f'{esc(probability_display)}</div>'
             f'<div class="sg-muted">{esc(probability_note)}</div></div>'
             f'<div style="flex:1;min-width:220px;"><div class="sg-kpi-label">Recommended next action</div>'
             f'<div style="font-size:0.92rem;font-weight:550;margin-top:0.25rem;line-height:1.55;">'
@@ -1335,15 +1357,34 @@ def page_outreach() -> None:
             label, tone = band_for(value)
             color = theme.TONE.get(tone, theme.PALETTE["text"])
             probability = score.get("conversion_probability")
-            if probability is None:
-                probability_display = "n/a"
-                probability_note = "No calibrated model configured"
-            else:
+            band = str(score.get("probability_band") or "").strip().lower()
+            band_titles = {"high": "High", "medium": "Medium", "low": "Low"}
+            if probability is not None:
                 numeric = float(probability)
+                probability_label = "Conversion probability"
                 probability_display = (
                     f"{numeric * 100:.1f}%" if numeric <= 1 else f"{numeric:.1f}%"
                 )
                 probability_note = "Reported by the backend"
+                probability_color = theme.PALETTE["text"]
+            elif band in band_titles:
+                # Honest stand-in: the uncalibrated band, clearly labelled
+                # (SRS D-10 - never a fabricated percentage).
+                probability_label = "Conversion outlook"
+                probability_display = f"{band_titles[band]} band"
+                probability_note = "Uncalibrated heuristic band, not a statistical probability"
+                probability_color = (
+                    theme.PALETTE["success"]
+                    if band == "high"
+                    else theme.PALETTE["warning"]
+                    if band == "medium"
+                    else theme.PALETTE["muted"]
+                )
+            else:
+                probability_label = "Conversion probability"
+                probability_display = "n/a"
+                probability_note = "No calibrated model configured"
+                probability_color = theme.PALETTE["text"]
 
             dimensions = score.get("dimensions") or {}
             bars = ""
@@ -1374,8 +1415,10 @@ def page_outreach() -> None:
                 f'<div style="font-size:2.4rem;font-weight:700;line-height:1;color:{color};">'
                 f'{esc(value)}<span style="font-size:0.95rem;color:#777487;">/100</span></div>'
                 f'<div style="margin-top:0.35rem;">{theme.badge(label, tone)}</div></div>'
-                '<div style="text-align:right;"><div class="sg-kpi-label">Conversion probability</div>'
-                f'<div style="font-size:1.15rem;font-weight:700;margin-top:0.15rem;">'
+                '<div style="text-align:right;"><div class="sg-kpi-label">'
+                f"{esc(probability_label)}</div>"
+                f'<div style="font-size:1.15rem;font-weight:700;margin-top:0.15rem;'
+                f'color:{probability_color};">'
                 f"{esc(probability_display)}</div>"
                 f'<div class="sg-muted" style="font-size:0.72rem;">{esc(probability_note)}</div></div>'
                 "</div>"
@@ -2299,6 +2342,281 @@ def page_analytics() -> None:
                 "No engagement yet",
                 "Campaigns, interactions and tasks appear here once logged.",
             )
+
+    # ------------------------------------------------------------------
+    # Score profiles: five charts that answer questions the bar charts
+    # above cannot - whether score tracks revenue, how spread the scores
+    # are inside each stage, the shape of the distribution against the
+    # 45/70 cuts, how the pipeline splits by stage, and which leads sit
+    # in which fit x intent quadrant.  Each chart degrades to an honest
+    # empty state when its inputs are missing; nothing is invented.
+    # ------------------------------------------------------------------
+    stage_order = list(STAGE_LABELS.values())
+    stage_palette = ["#F4B98F", "#EBA77A", "#E08D57", "#B77935", "#398568", "#29263A", "#C45454"]
+    priority_palette = {"hot": "#E08D57", "warm": "#B77935", "cold": "#777487"}
+    profile = pd.DataFrame(analytics.get("scored_leads") or [])
+
+    def _profile_has(*columns: str) -> bool:
+        # An empty list yields a frame with no columns, so ``dropna`` on it
+        # would raise; guard on emptiness and column presence first.
+        return not profile.empty and all(col in profile.columns for col in columns)
+
+    def _stage_labels(frame: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
+        mapped = frame["stage"].map(
+            lambda value: STAGE_LABELS.get(str(value), str(value).title())
+        )
+        frame = frame.assign(stage_label=mapped)
+        present = {label for label in frame["stage_label"]}
+        return frame, [label for label in stage_order if label in present]
+
+    def _stage_colors(labels: list[str]) -> list[str]:
+        return [stage_palette[stage_order.index(label)] for label in labels]
+
+    st.write("")
+    left, right = st.columns(2, gap="large")
+
+    with left:
+        theme.section(
+            "Score vs. revenue",
+            "Each dot is a scored lead; log scale so small and large deals both show",
+        )
+        if _profile_has("score", "revenue", "stage"):
+            # NB: not named ``money`` - that is the module-level currency
+            # formatter used by the KPI row above, and a local assignment
+            # here would shadow it for the whole function.
+            scatter_frame = profile.dropna(subset=["score", "revenue", "stage"])
+            scatter_frame = scatter_frame[scatter_frame["revenue"] > 0]
+            if not scatter_frame.empty:
+                scatter_frame, present = _stage_labels(scatter_frame)
+                chart = (
+                    alt.Chart(scatter_frame)
+                    .mark_circle(size=90, opacity=0.85)
+                    .encode(
+                        x=alt.X(
+                            "revenue:Q",
+                            title="Annual revenue (log)",
+                            scale=alt.Scale(type="log"),
+                        ),
+                        y=alt.Y(
+                            "score:Q",
+                            title="Lead score",
+                            scale=alt.Scale(domain=[0, 100]),
+                        ),
+                        color=alt.Color(
+                            "stage_label:N",
+                            title="Stage",
+                            scale=alt.Scale(
+                                domain=present, range=_stage_colors(present)
+                            ),
+                            # 7 stages do not fit one row in a half-width
+                            # column; wrap instead of paginating.
+                            legend=alt.Legend(orient="bottom", columns=4),
+                        ),
+                        tooltip=[
+                            "company_name:N",
+                            "stage_label:N",
+                            "score:Q",
+                            "revenue:Q",
+                        ],
+                    )
+                    .properties(height=320)
+                )
+                st.altair_chart(chart, width="stretch")
+            else:
+                theme.empty_state(
+                    "No parseable revenue",
+                    "Add annual-revenue amounts to scored leads to plot them here.",
+                )
+        else:
+            theme.empty_state(
+                "No scored leads",
+                "Score prospects in Lead Intelligence to compare score with deal size.",
+            )
+
+    with right:
+        theme.section(
+            "Score spread by stage",
+            "Median, quartiles and range - how consistent scoring is per stage",
+        )
+        if _profile_has("score", "stage"):
+            spread, present = _stage_labels(profile.dropna(subset=["score", "stage"]))
+            if not spread.empty:
+                chart = (
+                    alt.Chart(spread)
+                    .mark_boxplot()
+                    .encode(
+                        x=alt.X("stage_label:N", title=None, sort=present),
+                        y=alt.Y(
+                            "score:Q",
+                            title="Lead score",
+                            scale=alt.Scale(domain=[0, 100]),
+                        ),
+                        color=alt.Color(
+                            "stage_label:N",
+                            title=None,
+                            scale=alt.Scale(
+                                domain=present, range=_stage_colors(present)
+                            ),
+                            legend=None,
+                        ),
+                    )
+                    .properties(height=320)
+                )
+                st.altair_chart(chart, width="stretch")
+            else:
+                theme.empty_state(
+                    "No scored leads",
+                    "Score prospects to see how scores spread across stages.",
+                )
+        else:
+            theme.empty_state(
+                "No scored leads",
+                "Score prospects to see how scores spread across stages.",
+            )
+
+    st.write("")
+    left, right = st.columns(2, gap="large")
+
+    with left:
+        theme.section(
+            "Score distribution",
+            "10-point bins; dashed rules mark the 45 and 70 thresholds",
+        )
+        if _profile_has("score"):
+            scores = profile.dropna(subset=["score"])
+            if not scores.empty:
+                bars = (
+                    alt.Chart(scores)
+                    .mark_bar(color="#E08D57", opacity=0.85)
+                    .encode(
+                        x=alt.X(
+                            "score:Q",
+                            bin=alt.Bin(step=10, anchor=0),
+                            title="Lead score",
+                        ),
+                        y=alt.Y("count():Q", title="Leads"),
+                        tooltip=[alt.Tooltip("count():Q", title="Leads")],
+                    )
+                )
+                cuts = (
+                    alt.Chart(pd.DataFrame({"cut": [45, 70]}))
+                    .mark_rule(color="#29263A", strokeDash=[5, 4], strokeWidth=1.5)
+                    .encode(x="cut:Q")
+                )
+                chart = (bars + cuts).properties(height=320)
+                st.altair_chart(chart, width="stretch")
+            else:
+                theme.empty_state(
+                    "No scored leads",
+                    "Score prospects to see where the pipeline sits against the cuts.",
+                )
+        else:
+            theme.empty_state(
+                "No scored leads",
+                "Score prospects to see where the pipeline sits against the cuts.",
+            )
+
+    with right:
+        theme.section(
+            "Pipeline composition",
+            "Share of leads per lifecycle stage",
+        )
+        pipeline_rows = analytics.get("pipeline_distribution") or []
+        share = pd.DataFrame(pipeline_rows)
+        if not share.empty and "count" in share.columns and share["count"].sum() > 0:
+            share = share[share["count"] > 0]
+            share, present = _stage_labels(share)
+            chart = (
+                alt.Chart(share)
+                .mark_arc(innerRadius=50, outerRadius=90)
+                .encode(
+                    theta=alt.Theta("count:Q", title="Leads"),
+                    color=alt.Color(
+                        "stage_label:N",
+                        title="Stage",
+                        scale=alt.Scale(domain=present, range=_stage_colors(present)),
+                        legend=alt.Legend(orient="bottom", columns=4),
+                    ),
+                    tooltip=["stage_label:N", "count:Q"],
+                )
+                .properties(height=320)
+            )
+            st.altair_chart(chart, width="stretch")
+        else:
+            theme.empty_state(
+                "No leads yet",
+                "The composition appears once leads exist in the pipeline.",
+            )
+
+    st.write("")
+    theme.section(
+        "Fit x intent matrix",
+        "Each dot is a scored lead; dashed lines mark the 70 threshold on both axes",
+    )
+    if _profile_has("fit", "intent"):
+        matrix = profile.dropna(subset=["fit", "intent"]).copy()
+        known = {"hot": "Hot", "warm": "Warm", "cold": "Cold"}
+        matrix["priority_label"] = matrix["priority"].map(
+            lambda value: known.get(str(value).lower(), "Unknown")
+        )
+        if not matrix.empty:
+            points = (
+                alt.Chart(matrix)
+                .mark_circle(size=90, opacity=0.85)
+                .encode(
+                    x=alt.X(
+                        "fit:Q",
+                        title="Fit score",
+                        scale=alt.Scale(domain=[0, 100]),
+                    ),
+                    y=alt.Y(
+                        "intent:Q",
+                        title="Intent score",
+                        scale=alt.Scale(domain=[0, 100]),
+                    ),
+                    color=alt.Color(
+                        "priority_label:N",
+                        title="Priority",
+                        scale=alt.Scale(
+                            domain=["Hot", "Warm", "Cold"],
+                            range=[
+                                priority_palette["hot"],
+                                priority_palette["warm"],
+                                priority_palette["cold"],
+                            ],
+                        ),
+                        legend=alt.Legend(orient="bottom"),
+                    ),
+                    tooltip=[
+                        "company_name:N",
+                        "fit:Q",
+                        "intent:Q",
+                        "score:Q",
+                        "priority_label:N",
+                    ],
+                )
+            )
+            threshold = alt.Chart(pd.DataFrame({"cut": [70]}))
+            vline = (
+                threshold.mark_rule(color="#777487", strokeDash=[5, 4], strokeWidth=1.5)
+                .encode(x="cut:Q")
+            )
+            hline = (
+                threshold.mark_rule(color="#777487", strokeDash=[5, 4], strokeWidth=1.5)
+                .encode(y="cut:Q")
+            )
+            chart = (points + vline + hline).properties(height=380)
+            st.altair_chart(chart, width="stretch")
+        else:
+            theme.empty_state(
+                "No dimension scores",
+                "Score prospects to place them on the fit and intent axes.",
+            )
+    else:
+        theme.empty_state(
+            "No dimension scores",
+            "Score prospects to place them on the fit and intent axes.",
+        )
 
     st.write("")
     theme.section("Follow-ups", "Derived from stored scores; read-only by design")

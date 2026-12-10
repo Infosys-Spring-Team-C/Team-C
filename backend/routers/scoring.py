@@ -22,6 +22,7 @@ from backend.db import LeadScore, get_db
 from backend.deps import Principal, get_current_user, require_writer
 from backend.errors import ApiError
 from backend.intelligence import IntelligenceError, get_engine
+from backend.intelligence.contract import LeadScoreResult
 from backend.routers._helpers import get_lead_or_404
 from backend.services.leads import lead_to_dict
 
@@ -89,6 +90,19 @@ def _serialise(row: LeadScore) -> dict[str, Any]:
             else "Low priority"
         ),
         "conversion_probability": row.conversion_probability,
+        # Honest stand-in for the probability: the uncalibrated band, derived
+        # from the same thresholds that set ``priority_level`` so the GET and
+        # POST responses always agree.  The note is the contract's own
+        # disclaimer - there is still no calibrated model, and the band must
+        # never be read as a statistical probability (SRS D-10).
+        "probability_band": (
+            "high"
+            if row.priority_level == "hot"
+            else "medium"
+            if row.priority_level == "warm"
+            else "low"
+        ),
+        "probability_note": LeadScoreResult.model_fields["probability_note"].default,
         "priority_level": row.priority_level,
         "factors": row.factors,
         "positive_signals": [f["explanation"] for f in row.factors if f.get("signal") == "positive"],

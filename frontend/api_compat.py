@@ -371,13 +371,23 @@ def normalise_score(raw: dict[str, Any]) -> dict[str, Any]:
             except (TypeError, ValueError):
                 continue
 
+    # Older score payloads carry only the category; derive the band from it
+    # so the UI always has the honest stand-in for a probability.
+    band = raw.get("probability_band")
+    if not band:
+        band = {
+            "Qualified": "high",
+            "Nurture": "medium",
+            "Low priority": "low",
+        }.get(str(raw.get("qualification_category", "")).strip())
+
     return {
         "lead_id": raw.get("lead_id"),
         "lead_score": raw.get("score", 0),
         "priority_level": raw.get("priority_level", ""),
         "category": raw.get("qualification_category", ""),
         "conversion_probability": raw.get("conversion_probability"),
-        "probability_band": raw.get("probability_band"),
+        "probability_band": band,
         "probability_note": raw.get("probability_note", ""),
         "methodology_note": raw.get("methodology_note", ""),
         "reason": raw.get("explanation") or raw.get("methodology_note") or "",
@@ -536,6 +546,7 @@ def normalise_analytics(raw: dict[str, Any], leads: list[dict[str, Any]]) -> dic
         "industry_distribution": industries,
         "source_distribution": sources,
         "pipeline_value_by_stage": raw.get("pipeline_value_by_stage") or [],
+        "scored_leads": raw.get("scored_leads") or [],
         "average_lead_score": raw.get("average_lead_score"),
         "is_demo": raw.get("is_demo", False),
         "source": raw.get("source", ""),

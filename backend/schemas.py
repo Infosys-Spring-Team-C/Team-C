@@ -423,6 +423,10 @@ class AnalyticsResponse(BaseModel):
     #: Open-stage split of ``pipeline_value``; parses with the same rules, so
     #: the parts always sum back to the headline metric (no second formula).
     pipeline_value_by_stage: list[dict[str, Any]] = Field(default_factory=list)
+    #: Latest stored score per lead with the fields the distribution charts
+    #: plot (score, SRS dimensions, parsed revenue).  Empty when nothing is
+    #: scored yet; ``revenue`` is ``null`` when the amount cannot be parsed.
+    scored_leads: list[dict[str, Any]] = Field(default_factory=list)
     follow_up_tasks: int
 
 

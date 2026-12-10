@@ -351,6 +351,18 @@ class ExternalAIEngine:
             ),
             "a lead score",
         )
+        # The AI package computes the category from the same 70/45 thresholds
+        # but its schema carries no band, so validation would leave the
+        # contract default ("low") even for a score of 82.  Map the category
+        # onto the uncalibrated band here, where AI output is translated to
+        # the backend contract.
+        band = (
+            "high"
+            if result.qualification_category == "Qualified"
+            else "medium"
+            if result.qualification_category == "Nurture"
+            else "low"
+        )
         result = result.model_copy(
             update={
                 "factors": [
@@ -360,7 +372,8 @@ class ExternalAIEngine:
                         }
                     )
                     for factor in result.factors
-                ]
+                ],
+                "probability_band": band,
             }
         )
         info = ExecutionInfo(

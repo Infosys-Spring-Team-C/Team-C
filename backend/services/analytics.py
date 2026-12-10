@@ -192,6 +192,33 @@ def compute_analytics(db: Session, settings: Settings) -> AnalyticsResponse:
         if value_by_stage.get(stage)
     ]
 
+    # Latest stored score joined to its lead: the per-lead profile the
+    # distribution charts plot (scatter, box plot, histogram).  Revenue uses
+    # the same parser as the pipeline-value KPI so both describe the same
+    # reality; unparseable amounts stay ``None`` and are not plotted on the
+    # revenue axis rather than being guessed.
+    scored_rows = db.execute(
+        select(Lead, LeadScore)
+        .join(Lead, Lead.id == LeadScore.lead_id)
+        .where(LeadScore.id.in_(select(latest.c.id)))
+    ).all()
+    scored_leads = [
+        {
+            "lead_id": lead.id,
+            "company_name": lead.company_name,
+            "stage": lead.lifecycle_stage,
+            "industry": lead.industry,
+            "score": score.score,
+            "priority": score.priority_level,
+            "fit": score.fit_score,
+            "intent": score.intent_score,
+            "engagement": score.engagement_score,
+            "decision": score.decision_readiness_score,
+            "revenue": parse_revenue_amount(lead.annual_revenue),
+        }
+        for lead, score in scored_rows
+    ]
+
     first_interactions = dict(
         db.execute(
             select(SalesInteraction.lead_id, func.min(SalesInteraction.interaction_date))
@@ -250,6 +277,7 @@ def compute_analytics(db: Session, settings: Settings) -> AnalyticsResponse:
         lead_score_distribution=score_distribution,
         activity_trend=trend,
         pipeline_value_by_stage=pipeline_value_by_stage,
+        scored_leads=scored_leads,
         follow_up_tasks=len(follow_ups),
     )
 
