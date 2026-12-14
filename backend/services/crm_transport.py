@@ -194,6 +194,41 @@ def _hubspot_owner(value: Any) -> str | None:
     return text if _HUBSPOT_OWNER_ID.match(text) else None
 
 
+# RFC 2606 / RFC 6761 special-use TLDs.  The demo dataset deliberately uses
+# ``@company.example`` addresses so no real mailbox can ever be reached, but
+# HubSpot's validator rejects them with HTTP 400 INVALID_EMAIL, which made
+# every live HubSpot sync fail.  ``outbound_email`` rewrites only the outbound
+# domain of such addresses to a subdomain of IANA's documentation domain
+# ``example.com`` (no mail exchanger; cannot deliver to a real person).
+# The local database, the API response and the sync audit payload keep the
+# original address, so no app data is fabricated - only the wire format is
+# adjusted so a demo lead can synchronise against a real portal.
+_SPECIAL_USE_TLDS = frozenset({"example", "test", "invalid", "localhost", "local"})
+
+
+def outbound_email(value: Any) -> Any:
+    """Return an email the CRM's validator accepts, without inventing a deliverable address.
+
+    ``sofia.marino@adloommedia.example`` becomes
+    ``sofia.marino@adloommedia.example.com``; every already-valid address
+    (and any input without a reserved TLD) passes through unchanged.
+    """
+    text = str(value or "").strip()
+    if text.count("@") != 1:
+        return value  # malformed input: let the CRM's own validator report it
+    local, domain = text.split("@", 1)
+    host = domain.rstrip(".").lower()
+    if not local or not host:
+        return value
+    if "." in host:
+        head, tld = host.rsplit(".", 1)
+    else:
+        head, tld = "", host
+    if tld not in _SPECIAL_USE_TLDS:
+        return value
+    return f"{local}@{head}.example.com" if head else f"{local}@example.com"
+
+
 def salesforce_record(record_type: str, payload: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     """Map a provider-neutral record onto a Salesforce object and field set."""
     company = str(payload.get("company_name") or "").strip()
@@ -537,6 +572,11 @@ class HubSpotTransport:
         }
 
     def send(self, record_type: str, payload: dict[str, Any]) -> dict[str, Any]:
+        # Reserved-TLD demo addresses (``ada@acme.test``) are valid for us but
+        # rejected by HubSpot with HTTP 400 INVALID_EMAIL, which failed every
+        # live sync.  Rewrite them for the wire only; the caller's payload and
+        # the audit row keep the original address (see ``outbound_email``).
+        payload = {**payload, "email": outbound_email(payload.get("email"))}
         object_type, properties = hubspot_record(record_type, payload)
         email = str(properties.get("email") or "").strip()
         if object_type == "contacts" and email:

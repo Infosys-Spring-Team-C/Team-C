@@ -17,6 +17,7 @@ from backend.services.crm_transport import (
     SalesforceTransport,
     credentials_present,
     hubspot_record,
+    outbound_email,
     salesforce_record,
     send_with_retry,
     split_name,
@@ -123,6 +124,27 @@ def test_hubspot_contact_and_deal_shapes():
     )
     assert object_type == "deals"
     assert properties["dealstage"] == "contractsent"
+
+
+def test_reserved_tld_emails_are_rewritten_for_the_wire_only():
+    """HubSpot rejects RFC 2606 addresses with HTTP 400 INVALID_EMAIL.
+
+    The rewrite must cover the demo dataset's domains, must never touch a
+    real address, and must never produce a deliverable mailbox.
+    """
+    assert (
+        outbound_email("sofia.marino@adloommedia.example")
+        == "sofia.marino@adloommedia.example.com"
+    )
+    assert outbound_email("ada@acme.test") == "ada@acme.example.com"
+    assert outbound_email("user@localhost") == "user@example.com"
+    # Real addresses (including the docs domain itself) pass through untouched.
+    assert outbound_email("demo.qa@example.com") == "demo.qa@example.com"
+    assert outbound_email("ada@acme.com") == "ada@acme.com"
+    # Missing or malformed values are not silently invented.
+    assert outbound_email(None) is None
+    assert outbound_email("") == ""
+    assert outbound_email("not-an-email") == "not-an-email"
 
 
 def test_unknown_record_type_is_refused():
