@@ -345,14 +345,51 @@ class Runner:
         expect(len(history.json()) >= 1, "outreach history is empty")
         self.note(r, f"history rows={len(history.json())}")
 
-    def uat_13_send_disabled(self, r: Result) -> None:
-        response = self.client.post("/api/v1/outreach/send", json={}, headers=self.auth())
-        expect(response.status_code == 501,
-               f"expected a visible 501, got {response.status_code}")
+    def uat_13_send_handoff(self, r: Result) -> None:
+        # Contract (implemented + frontend-integrated): the send action hands
+        # off to the rep's own mail client via a mailto: redirect built from
+        # recipient/subject (frontend/app.py); no server-side delivery occurs,
+        # and the transport is reported honestly by /outreach/delivery-status.
+        # SRS FR-024 still describes a 503 refusal for an unconfigured
+        # transport - documentation drift flagged in the QA report.
+        invalid = self.client.post("/api/v1/outreach/send", json={},
+                                   headers=self.auth())
+        expect(invalid.status_code == 422,
+               f"a payload-less send must be refused, got {invalid.status_code}")
+
+        handoff_to = f"handoff.{self.state['suffix']}@example.com"
+        response = self.client.post(
+            "/api/v1/outreach/send",
+            json={"lead_id": int(self.state["lead_id"]),
+                  "recipient_email": handoff_to,
+                  "subject": "UAT round-2 hand-off check",
+                  "body": "Hand-off check: the rep's own mail client sends this."},
+            headers=self.auth(),
+        )
+        expect(response.status_code == 200,
+               f"expected 200, got {response.status_code}: {response.text[:300]}")
         body = response.json()
-        expect(body.get("code") == "email_transport_not_configured",
-               f"unexpected code: {body.get('code')!r}")
-        self.note(r, f"code={body.get('code')} detail={str(body.get('detail'))[:160]}")
+        expect(body.get("success") is True, f"unexpected body: {body}")
+        expect(body.get("recipient") == handoff_to,
+               f"recipient must be echoed for the mailto hand-off: {body.get('recipient')!r}")
+        expect(bool(body.get("subject")), "subject must be echoed for the mailto hand-off")
+        message = str(body.get("message", "")).lower()
+        expect("mailto" in message or "email client" in message,
+               f"response must disclose the mailto hand-off, got: {body.get('message')!r}")
+
+        status = self.client.get("/api/v1/outreach/delivery-status",
+                                 headers=self.auth())
+        expect(status.status_code == 200,
+               f"delivery-status returned {status.status_code}")
+        reported = status.json()
+        mode = reported.get("mode")
+        configured = reported.get("configured")
+        expect(mode in ("disabled", "smtp", "file"),
+               f"unknown delivery mode {mode!r}")
+        expect(configured is (mode != "disabled"),
+               f"configured={configured!r} must match mode={mode!r}")
+        self.note(r, f"mode={mode} configured={configured} "
+                     f"hand-off={str(body.get('message'))[:90]}")
 
     def uat_14_scoring(self, r: Result) -> None:
         lead_id = self.state["lead_id"]
@@ -366,11 +403,21 @@ class Runner:
         expect(score["conversion_probability"] is None,
                "heuristic engine must not present a calibrated probability")
         factors = score.get("factors") or []
+        expect(len(factors) >= 4,
+               f"expected at least four scoring factors, got {len(factors)}")
+        # FR-030 requires the four SRS dimensions, not four factor rows: the
+        # external engine emits eight factors and ScoreFactor.dimension maps
+        # them onto fit / intent / engagement / decision readiness
+        # (docs/ai-review.md A-03, closed).
+        dimensions = {str(f.get("dimension", "")).strip().lower()
+                      for f in factors if f.get("dimension")}
         names = {str(f.get("name", "")).lower() for f in factors}
-        expect(len(factors) == 4, f"expected four scoring factors, got {len(factors)}")
         for expected in ("engagement", "fit", "intent", "decision readiness"):
-            expect(any(expected in name for name in names),
-                   f"factor {expected!r} missing from explanation: {names}")
+            covered = (any(expected in d for d in dimensions)
+                       or any(expected in n for n in names))
+            expect(covered,
+                   f"SRS dimension {expected!r} not covered: "
+                   f"dimensions={sorted(dimensions)} names={sorted(names)}")
         # Weights are expressed in score points (FR-030 / D-09 proposal: 0-100).
         total_weight = sum(float(f.get("weight", 0)) for f in factors)
         expect(abs(total_weight - 100) < 0.01,
@@ -381,6 +428,7 @@ class Runner:
         expect(bool(score.get("explanation")), "score has no explanation")
         self.note(r, f"score={score['score']} priority={score.get('priority_level')} "
                      f"probability={score['conversion_probability']} "
+                     f"factors={len(factors)} dimensions={sorted(dimensions)} "
                      f"model={score.get('model_version')}")
 
         latest = self.client.get(
@@ -487,19 +535,28 @@ class Runner:
             expect(key in body, f"analytics missing {key!r}")
         expect(isinstance(body["total_leads"], int) and body["total_leads"] >= 3,
                f"total_leads looks wrong: {body['total_leads']!r}")
-        expect(body["conversion_rate"]["value"] is not None,
-               "conversion_rate must be computed (D-10 proposal)")
-        for key in ("pipeline_value", "average_response_time_days",
-                    "average_sales_cycle_days"):
+        # D-10 is resolved (SRS FR-046..FR-048 "Resolved: D-10"): every KPI
+        # carries its approved definition and any value must be backed by one
+        # - no naked numbers, no invented metrics.
+        for key in ("conversion_rate", "pipeline_value",
+                    "average_response_time_days", "average_sales_cycle_days"):
             metric = body[key]
-            expect(metric.get("value") is None,
-                   f"{key} must not invent a number while D-10 is open")
-            expect(metric.get("pending_definition") is True,
-                   f"{key} must be flagged pending_definition")
+            expect(isinstance(metric, dict), f"{key} must be a metric object")
+            expect(all(field in metric for field in
+                       ("value", "definition", "pending_definition")),
+                   f"{key} must expose value/definition/pending_definition")
+            if metric["value"] is not None:
+                expect(bool(str(metric.get("definition", "")).strip()),
+                       f"{key} has a value but no approved definition")
+                expect(metric.get("pending_definition") is False,
+                       f"{key} has a value while its definition is still pending")
+        expect(body["conversion_rate"]["value"] is not None,
+               "conversion_rate must be computed (FR-046)")
         self.note(r, f"total_leads={body['total_leads']} "
                      f"conversion_rate={body['conversion_rate']['value']} "
                      f"pipeline_value={body['pipeline_value']['value']} "
-                     f"pending={body['pipeline_value']['pending_definition']}")
+                     f"pending={body['pipeline_value']['pending_definition']} "
+                     f"definition_present={bool(str(body['pipeline_value'].get('definition','')).strip())}")
 
     def uat_19_follow_ups(self, r: Result) -> None:
         response = self.client.get("/api/v1/follow-ups", headers=self.auth())
@@ -764,7 +821,7 @@ class Runner:
             ("UAT-10", "Invalid input is rejected cleanly", "AC-005", self.uat_10_invalid_lead),
             ("UAT-11", "Company intelligence is generated and stored", "FR-011..FR-016", self.uat_11_intelligence),
             ("UAT-12", "Outreach is generated, edited and retrieved", "FR-019..FR-026", self.uat_12_outreach),
-            ("UAT-13", "Send is visibly unavailable, not faked", "FR-024 / D-05", self.uat_13_send_disabled),
+            ("UAT-13", "Send hand-off is honest, never faked", "FR-024 / D-05", self.uat_13_send_handoff),
             ("UAT-14", "Lead score is explainable and honest", "FR-028..FR-031", self.uat_14_scoring),
             ("UAT-15", "Next-best-action recommendation", "FR-032", self.uat_15_recommendation),
             ("UAT-16", "Conversation notes are summarised and stored", "FR-036..FR-039", self.uat_16_conversation),
