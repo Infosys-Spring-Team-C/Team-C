@@ -25,6 +25,7 @@ PROMPT_CATALOG = {
     "conversation": "Summarize only statements present in the supplied transcript/notes. Leave dates and owners empty when not explicit.",
     "sales_recommendations": "Recommend the next sales action based only on supplied lead status and interaction evidence.",
     "follow_up": "Recommend the next sales action based only on supplied lead status and interaction evidence.",
+    "conversion_probability": "Estimate the probability between 0 and 1 that the supplied lead becomes a customer, using only the supplied lead record and score. Ground the rationale in the supplied fields, keep it under 120 characters, and never invent facts. This is an AI judgment, not a calibrated statistic.",
     "sales_analytics_insights": "Interpret aggregate analytics only where values are supplied. Do not infer causality without evidence.",
     "sales_insights": "Interpret aggregate analytics only where values are supplied. Do not infer causality without evidence.",
 }

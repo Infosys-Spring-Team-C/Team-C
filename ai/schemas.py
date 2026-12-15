@@ -124,6 +124,18 @@ class LeadScoreResult(BaseModel):
     methodology_note: str = "This is a configurable heuristic score, not a predicted conversion probability."
 
 
+class ConversionEstimate(BaseModel):
+    """The model's conversion judgment for one lead, grounded in supplied context.
+
+    This is an AI estimate, not a calibrated statistic: it is attributed to the
+    provider/model that produced it and must never be presented as one.
+    """
+
+    probability: float = Field(ge=0, le=1)
+    rationale: str = Field(min_length=1, max_length=240)
+    confidence: Literal["low", "medium", "high"] = "medium"
+
+
 class ExecutionRecord(BaseModel):
     operation: str
     provider: str

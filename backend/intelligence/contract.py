@@ -141,7 +141,9 @@ class LeadScoreResult(BaseModel):
     negative_signals: list[str] = Field(default_factory=list)
     missing_information: list[str] = Field(default_factory=list)
     recommended_next_action: str
-    #: Populated only by a calibrated model.  Heuristic scoring leaves it empty.
+    #: Populated by the AI provider's estimate whenever a live model is
+    #: configured.  Heuristic-only engines (offline fallback) leave it empty
+    #: and the uncalibrated band is shown instead (SRS D-10).
     conversion_probability: float | None = Field(default=None, ge=0, le=1)
     probability_band: Literal["low", "medium", "high"] = "low"
     probability_note: str = (
@@ -152,6 +154,18 @@ class LeadScoreResult(BaseModel):
         "Configurable heuristic score derived from engagement, fit, intent and "
         "decision readiness. Not a trained or calibrated predictive model."
     )
+
+
+class ConversionEstimate(BaseModel):
+    """The AI provider's conversion judgment for one lead (0-1).
+
+    Always attributed to the provider/model that produced it; it is a model
+    judgment, never a calibrated statistic (SRS D-10).
+    """
+
+    probability: float = Field(ge=0, le=1)
+    rationale: str = Field(min_length=1, max_length=300)
+    confidence: Confidence = "medium"
 
 
 class SalesInsight(BaseModel):

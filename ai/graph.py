@@ -6,11 +6,12 @@ from ai.state import WorkflowState
 from ai.schemas import WorkflowResponse, ExecutionRecord, ResearchResult
 from ai.providers import BaseLLMProvider
 from ai.agents import (analyze_lead_context, qualify_lead, generate_outreach,
-                       summarize_conversation, recommend_follow_up, interpret_sales_analytics)
+                       summarize_conversation, recommend_follow_up, interpret_sales_analytics,
+                       estimate_conversion_probability)
 from utils.logging import get_logger
 
 logger = get_logger(__name__)
-VALID_OPERATIONS = {"research", "lead_intelligence", "outreach", "conversation", "follow_up", "sales_insights"}
+VALID_OPERATIONS = {"research", "lead_intelligence", "outreach", "conversation", "follow_up", "sales_insights", "conversion_probability"}
 
 
 def workflow_route(state: WorkflowState) -> str:
@@ -65,6 +66,10 @@ def build_workflow(provider: BaseLLMProvider, checkpointer: Any | None = None):
         try: return {"result": interpret_sales_analytics(state["request"].get("analytics", {}), provider), "trace": append_trace(state, "sales_insights")}
         except Exception as exc: return {"errors": [*state.get("errors", []), f"Sales insights workflow failed: {exc}"], "trace": append_trace(state, "sales_insights_error")}
 
+    def conversion_node(state: WorkflowState) -> dict[str, Any]:
+        try: return {"result": estimate_conversion_probability(state["request"], provider), "trace": append_trace(state, "conversion_probability")}
+        except Exception as exc: return {"errors": [*state.get("errors", []), f"Conversion estimate workflow failed: {exc}"], "trace": append_trace(state, "conversion_probability_error")}
+
     def after_research(state: WorkflowState) -> str:
         return "qualification" if state.get("operation") == "lead_intelligence" else "finalize"
 
@@ -82,15 +87,17 @@ def build_workflow(provider: BaseLLMProvider, checkpointer: Any | None = None):
     graph.add_node("conversation", conversation_node)
     graph.add_node("follow_up", follow_up_node)
     graph.add_node("sales_insights", insight_node)
+    graph.add_node("conversion_probability", conversion_node)
     graph.add_node("finalize", finalize)
     graph.add_edge(START, "dispatch")
     graph.add_conditional_edges("dispatch", workflow_route, {
         "research": "research", "lead_intelligence": "research", "outreach": "outreach",
-        "conversation": "conversation", "follow_up": "follow_up", "sales_insights": "sales_insights", "invalid": "finalize",
+        "conversation": "conversation", "follow_up": "follow_up", "sales_insights": "sales_insights",
+        "conversion_probability": "conversion_probability", "invalid": "finalize",
     })
     graph.add_conditional_edges("research", after_research, {"qualification": "qualification", "finalize": "finalize"})
     graph.add_edge("qualification", "finalize")
-    for node in ("outreach", "conversation", "follow_up", "sales_insights"):
+    for node in ("outreach", "conversation", "follow_up", "sales_insights", "conversion_probability"):
         graph.add_edge(node, "finalize")
     graph.add_edge("finalize", END)
     return graph.compile(checkpointer=checkpointer)
@@ -110,6 +117,7 @@ def _fallback_execute(operation: str, request: dict[str, Any], provider: BaseLLM
     elif operation == "conversation": state["result"] = summarize_conversation(request, provider)
     elif operation == "follow_up": state["result"] = recommend_follow_up(request, provider)
     elif operation == "sales_insights": state["result"] = interpret_sales_analytics(request.get("analytics", {}), provider)
+    elif operation == "conversion_probability": state["result"] = estimate_conversion_probability(request, provider)
     else: state["errors"].append(f"Unsupported operation '{operation}'.")
     state["trace"].append("finalize")
     return state
