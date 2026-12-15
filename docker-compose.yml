@@ -35,9 +35,13 @@ services:
       # provider needs none of them.
       args:
         INSTALL_AI_EXTRAS: ${INSTALL_AI_EXTRAS:-false}
+    # 4 uvicorn workers: the QA load test measured a single-worker ceiling of
+    # ~57 req/s, so the staging deployment scales request handling across
+    # cores. Workers share no mutable state (migrations run once here before
+    # uvicorn starts; the app has no startup seeding; session-per-request DB).
     command: >
       sh -c "alembic upgrade head &&
-             uvicorn main:app --host 0.0.0.0 --port 8000"
+             uvicorn main:app --host 0.0.0.0 --port 8000 --workers 4"
     environment:
       DATABASE_URL: postgresql+psycopg://salesgenie:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/salesgenie
       SALES_GENIE_ENV: ${SALES_GENIE_ENV:-production}

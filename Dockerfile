@@ -37,5 +37,8 @@ sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', time
 
 # Migrations are applied by docker-compose before this command runs. Running
 # uvicorn alone keeps the container restartable and avoids two replicas racing
-# to migrate the same database.
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+# to migrate the same database. --workers scales request handling across cores:
+# the QA load test measured a single-worker ceiling of ~57 req/s, so the
+# deployment runs 4 workers. Workers share no mutable state (no startup
+# seeding; session-per-request database access), so this is safe.
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4"]
