@@ -36,8 +36,8 @@ def build_standardized_payload(lead: Any, action: CRMAction) -> dict[str, object
 def simulate_crm_sync(
     crm_provider: str, payload: dict[str, object]
 ) -> dict[str, str | None]:
-    """Simulate a successful provider request when no CRM connector is configured."""
+    """Return an explicit simulation outcome until a provider adapter is configured."""
     # Keep the provider and exact payload in the call boundary so a real adapter
     # can replace this implementation without changing the API contract.
     _ = crm_provider, payload
-    return {"status": "success", "error_message": None}
+    return {"status": "simulated", "error_message": None}

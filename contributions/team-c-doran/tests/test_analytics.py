@@ -2,18 +2,38 @@
 
 import os
 from collections.abc import Generator
+from datetime import datetime, timedelta, timezone
 
 os.environ.setdefault("DATABASE_URL", "sqlite://")
 
 import pytest
+import jwt
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.database import get_db
-from database.models import Base, Lead, LeadScore
+from database.models import Base, Lead, LeadScore, SalesAnalytics, SalesInteraction
 from main import app
+
+TEST_SECRET = "analytics-test-secret-key-that-is-at-least-32-bytes"
+
+
+def _auth(role: str = "manager") -> dict[str, str]:
+    token = jwt.encode(
+        {
+            "sub": f"test-{role}",
+            "role": role,
+            "iss": "salesgenie-test-auth",
+            "aud": "salesgenie-test-api",
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
+        },
+        TEST_SECRET,
+        algorithm="HS256",
+    )
+    return {"Authorization": f"Bearer {token}"}
 
 
 @pytest.fixture
@@ -35,6 +55,7 @@ def db_session_factory() -> Generator[sessionmaker[Session], None, None]:
 @pytest.fixture
 def client(
     db_session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> Generator[TestClient, None, None]:
     """Override the API database dependency with the isolated test database."""
     def override_get_db() -> Generator[Session, None, None]:
@@ -44,9 +65,12 @@ def client(
         finally:
             db.close()
 
+    monkeypatch.setenv("JWT_SECRET_KEY", TEST_SECRET)
+    monkeypatch.setenv("JWT_ISSUER", "salesgenie-test-auth")
+    monkeypatch.setenv("JWT_AUDIENCE", "salesgenie-test-api")
     app.dependency_overrides[get_db] = override_get_db
     try:
-        with TestClient(app) as test_client:
+        with TestClient(app, headers=_auth()) as test_client:
             yield test_client
     finally:
         app.dependency_overrides.pop(get_db, None)
@@ -201,3 +225,128 @@ def test_analytics_responses_include_process_time_and_gzip(
     assert response.status_code == 200
     assert float(response.headers["X-Process-Time"]) >= 0
     assert response.headers.get("content-encoding") == "gzip"
+
+
+def test_analytics_requires_authentication(client: TestClient) -> None:
+    response = client.get("/analytics/overview", headers={"Authorization": ""})
+    assert response.status_code == 401
+
+
+def test_response_and_sales_cycle_metrics_are_persisted(
+    client: TestClient, db_session_factory: sessionmaker[Session]
+) -> None:
+    lead_id = _add_lead_with_score(
+        db_session_factory,
+        company_name="Timed Prospect",
+        lead_status="qualified",
+        revenue=50_000,
+        score=70,
+        probability=0.7,
+        priority="high",
+    )
+    with db_session_factory() as db:
+        lead = db.get(Lead, lead_id)
+        assert lead is not None
+        created_at = datetime.now(timezone.utc) - timedelta(days=30)
+        lead.created_at = created_at
+        db.commit()
+    response_at = created_at + timedelta(hours=3)
+    closed_at = created_at + timedelta(days=12)
+
+    response_event = client.post(
+        f"/analytics/interactions/{lead_id}",
+        json={"interaction_type": "response_received", "occurred_at": response_at.isoformat()},
+    )
+    close_event = client.post(
+        f"/analytics/interactions/{lead_id}",
+        json={"interaction_type": "closed_won", "occurred_at": closed_at.isoformat()},
+    )
+    summary = client.get("/analytics/summary")
+    snapshot = client.post("/analytics/snapshots/refresh")
+    latest = client.get("/analytics/snapshots/latest")
+
+    assert response_event.status_code == 201
+    assert close_event.status_code == 201
+    assert summary.status_code == 200
+    assert summary.json()["avg_response_time_seconds"] == pytest.approx(10_800, abs=1)
+    assert summary.json()["avg_sales_cycle_days"] == pytest.approx(12, abs=0.001)
+    assert snapshot.status_code == 201
+    assert snapshot.json()["avg_sales_cycle_days"] == pytest.approx(12, abs=0.001)
+    assert latest.json()["snapshot_id"] == snapshot.json()["snapshot_id"]
+    with db_session_factory() as db:
+        assert db.query(SalesInteraction).filter_by(lead_id=lead_id).count() == 2
+        assert db.query(SalesAnalytics).count() == 1
+
+
+def test_snapshot_refresh_is_manager_only(
+    client: TestClient,
+) -> None:
+    response = client.post(
+        "/analytics/snapshots/refresh",
+        headers=_auth("sales_rep"),
+    )
+    assert response.status_code == 403
+
+
+def test_interaction_rejects_events_before_lead_creation(
+    client: TestClient,
+    db_session_factory: sessionmaker[Session],
+) -> None:
+    lead_id = _add_lead_with_score(
+        db_session_factory,
+        company_name="New Prospect",
+        lead_status="new",
+        revenue=10_000,
+        score=30,
+        probability=0.3,
+        priority="low",
+    )
+    response = client.post(
+        f"/analytics/interactions/{lead_id}",
+        json={"interaction_type": "response_received", "occurred_at": "2000-01-01T00:00:00Z"},
+    )
+    assert response.status_code == 422
+
+
+def test_interaction_rejects_events_far_in_the_future(
+    client: TestClient,
+    db_session_factory: sessionmaker[Session],
+) -> None:
+    lead_id = _add_lead_with_score(
+        db_session_factory,
+        company_name="Future Event Prospect",
+        lead_status="new",
+        revenue=10_000,
+        score=30,
+        probability=0.3,
+        priority="low",
+    )
+    future_time = datetime.now(timezone.utc) + timedelta(days=30)
+
+    response = client.post(
+        f"/analytics/interactions/{lead_id}",
+        json={"interaction_type": "response_received", "occurred_at": future_time.isoformat()},
+    )
+
+    assert response.status_code == 422
+    assert "future" in response.json()["detail"]
+
+
+def test_score_constraints_reject_out_of_range_values(
+    db_session_factory: sessionmaker[Session],
+) -> None:
+    with db_session_factory() as db:
+        lead = Lead(company_name="Constraint Co", industry="Technology", contact_name="Casey")
+        db.add(lead)
+        db.flush()
+        db.add(
+            LeadScore(
+                lead_id=lead.lead_id,
+                lead_score=101,
+                conversion_probability=0.5,
+                priority_level="high",
+                scoring_factors={},
+            )
+        )
+        with pytest.raises(IntegrityError):
+            db.commit()

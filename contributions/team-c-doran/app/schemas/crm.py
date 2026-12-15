@@ -7,11 +7,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 CRMProvider = Literal["salesforce", "hubspot"]
 CRMSyncAction = Literal["sync_contact", "update_stage", "activity_log"]
-CRMSyncStatus = Literal["success", "failed"]
+CRMSyncStatus = Literal["success", "failed", "simulated"]
 
 
 class CRMSyncRequest(BaseModel):
     """CRM provider and synchronization operation requested for a lead."""
+
+    model_config = ConfigDict(extra="forbid")
 
     crm_provider: CRMProvider
     action: CRMSyncAction

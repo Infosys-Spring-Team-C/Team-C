@@ -45,6 +45,8 @@ def client(
 ) -> Generator[TestClient, None, None]:
     """Override database access and set a test-only JWT secret."""
     monkeypatch.setenv("JWT_SECRET_KEY", TEST_SECRET)
+    monkeypatch.setenv("JWT_ISSUER", "salesgenie-test-auth")
+    monkeypatch.setenv("JWT_AUDIENCE", "salesgenie-test-api")
 
     def override_get_db() -> Generator[Session, None, None]:
         db = db_session_factory()
@@ -55,7 +57,7 @@ def client(
 
     app.dependency_overrides[get_db] = override_get_db
     try:
-        with TestClient(app) as test_client:
+        with TestClient(app, headers=_auth("admin")) as test_client:
             yield test_client
     finally:
         app.dependency_overrides.pop(get_db, None)
@@ -67,6 +69,8 @@ def _token(role: str) -> str:
         {
             "sub": f"test-{role}",
             "role": role,
+            "iss": "salesgenie-test-auth",
+            "aud": "salesgenie-test-api",
             "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
         },
         TEST_SECRET,
@@ -96,6 +100,7 @@ def _create_lead(db_session_factory: sessionmaker[Session]) -> int:
 def test_crm_sync_requires_valid_bearer_token(client: TestClient) -> None:
     response = client.post(
         "/crm/sync/1",
+        headers={"Authorization": ""},
         json={"crm_provider": "salesforce", "action": "sync_contact"},
     )
 
@@ -132,7 +137,7 @@ def test_manager_sync_maps_and_persists_crm_payload(
     assert result["lead_id"] == lead_id
     assert result["crm_provider"] == "salesforce"
     assert result["sync_type"] == "deal_update"
-    assert result["status"] == "success"
+    assert result["status"] == "simulated"
     assert result["payload"] == {
         "record_type": "deal",
         "company_name": "Northstar Systems",
@@ -166,7 +171,7 @@ def test_admin_sync_failure_is_audited_and_reported_in_status(
 
     assert response.status_code == 201
     assert response.json()["status"] == "failed"
-    assert response.json()["error_message"] == "CRM provider unavailable"
+    assert response.json()["error_message"] == "CRM provider adapter failed; see protected server logs for diagnostics."
 
     status_response = client.get("/crm/status")
     assert status_response.status_code == 200
@@ -196,6 +201,36 @@ def test_crm_log_history_returns_saved_syncs(
     with db_session_factory() as db:
         saved = db.scalars(select(CRMSyncLog).where(CRMSyncLog.lead_id == lead_id)).all()
         assert len(saved) == 2
+
+
+def test_crm_log_history_is_paginated_and_survives_lead_soft_delete(
+    client: TestClient, db_session_factory: sessionmaker[Session]
+) -> None:
+    lead_id = _create_lead(db_session_factory)
+    for _ in range(3):
+        sync = client.post(
+            f"/crm/sync/{lead_id}",
+            headers=_auth("admin"),
+            json={"crm_provider": "salesforce", "action": "sync_contact"},
+        )
+        assert sync.status_code == 201
+
+    deleted = client.delete(f"/leads/{lead_id}", headers=_auth("admin"))
+    page = client.get(f"/crm/logs/{lead_id}?skip=1&limit=1")
+
+    assert deleted.status_code == 204
+    assert page.status_code == 200
+    assert len(page.json()) == 1
+    with db_session_factory() as db:
+        assert db.query(CRMSyncLog).filter_by(lead_id=lead_id).count() == 3
+
+
+def test_crm_log_and_status_reads_require_authentication(client: TestClient) -> None:
+    logs = client.get("/crm/logs/1", headers={"Authorization": ""})
+    status_response = client.get("/crm/status", headers={"Authorization": ""})
+
+    assert logs.status_code == 401
+    assert status_response.status_code == 401
 
 
 def test_sync_unknown_lead_returns_404_to_authorized_user(client: TestClient) -> None:

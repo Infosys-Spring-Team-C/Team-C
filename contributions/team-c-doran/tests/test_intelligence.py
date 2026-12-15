@@ -2,14 +2,22 @@
 
 import os
 import asyncio
+from datetime import datetime, timedelta, timezone
 
 os.environ["DATABASE_URL"] = "sqlite://"
+TEST_SECRET = "intelligence-test-secret-key-at-least-32-bytes-long"
+os.environ["JWT_SECRET_KEY"] = TEST_SECRET
+os.environ["JWT_ISSUER"] = "salesgenie-test-auth"
+os.environ["JWT_AUDIENCE"] = "salesgenie-test-api"
 
 from collections.abc import Generator
 from typing import Any
 
 import pytest
+import jwt
+import httpx
 from fastapi.testclient import TestClient
+from starlette.requests import Request
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -17,7 +25,22 @@ from sqlalchemy.pool import StaticPool
 from app.database import get_db
 from app.services import ai_service
 from database.models import Base, Lead, LeadScore, OutreachCampaign
-from main import app
+from main import add_process_time_header, app
+
+
+def _auth(role: str = "manager") -> dict[str, str]:
+    token = jwt.encode(
+        {
+            "sub": f"test-{role}",
+            "role": role,
+            "iss": "salesgenie-test-auth",
+            "aud": "salesgenie-test-api",
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
+        },
+        TEST_SECRET,
+        algorithm="HS256",
+    )
+    return {"Authorization": f"Bearer {token}"}
 
 
 @pytest.fixture
@@ -51,7 +74,7 @@ def client(
 
     app.dependency_overrides[get_db] = override_get_db
     try:
-        with TestClient(app) as test_client:
+        with TestClient(app, headers=_auth()) as test_client:
             yield test_client
     finally:
         app.dependency_overrides.pop(get_db, None)
@@ -83,6 +106,38 @@ def test_health_check(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert response.json() == {"status": "healthy", "service": "SalesGenie API"}
+
+
+def test_unhandled_errors_receive_process_time_header() -> None:
+    request = Request(
+        {
+            "type": "http",
+            "http_version": "1.1",
+            "method": "GET",
+            "scheme": "http",
+            "path": "/test-error",
+            "raw_path": b"/test-error",
+            "query_string": b"",
+            "headers": [],
+            "server": ("testserver", 80),
+            "client": ("testclient", 50000),
+        }
+    )
+
+    async def fail_call_next(_request: Request):
+        raise RuntimeError("private diagnostic")
+
+    response = asyncio.run(add_process_time_header(request, fail_call_next))
+
+    assert response.status_code == 500
+    assert float(response.headers["X-Process-Time"]) >= 0
+    assert "private diagnostic" not in response.body.decode()
+
+
+def test_readiness_check_uses_database(client: TestClient) -> None:
+    response = client.get("/ready")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ready", "service": "SalesGenie API"}
 
 
 def test_outreach_generation_and_history(
@@ -124,6 +179,43 @@ def test_outreach_missing_lead_returns_404(client: TestClient) -> None:
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Lead not found"
+
+
+def test_outreach_requires_authentication(client: TestClient) -> None:
+    response = client.post(
+        "/intelligence/outreach",
+        headers={"Authorization": ""},
+        json={"lead_id": 1},
+    )
+    assert response.status_code == 401
+
+
+def test_outreach_invalid_service_payload_returns_502(
+    client: TestClient,
+    db_session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    lead_id = _create_lead(db_session_factory)
+    monkeypatch.setattr(ai_service, "generate_outreach_email", lambda lead, tone: {})
+
+    response = client.post("/intelligence/outreach", json={"lead_id": lead_id})
+
+    assert response.status_code == 502
+    assert response.json()["detail"] == "Outreach service returned an invalid response."
+
+
+def test_outreach_history_hides_soft_deleted_lead(
+    client: TestClient,
+    db_session_factory: sessionmaker[Session],
+) -> None:
+    lead_id = _create_lead(db_session_factory)
+    generated = client.post("/intelligence/outreach", json={"lead_id": lead_id})
+    assert generated.status_code == 201
+    deleted = client.delete(f"/leads/{lead_id}")
+    history = client.get(f"/intelligence/outreach/{lead_id}")
+
+    assert deleted.status_code == 204
+    assert history.status_code == 404
 
 
 def test_scoring_upsert_and_read(
@@ -248,3 +340,86 @@ def test_scoring_service_timeout_returns_504(
 
     assert response.status_code == 504
     assert response.json()["detail"] == "Lead scoring timed out."
+
+
+def test_gemini_provider_generates_and_validates_outreach(
+    client: TestClient,
+    db_session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    lead_id = _create_lead(db_session_factory)
+    observed: dict[str, str] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        observed["url"] = str(request.url)
+        observed["api_key"] = request.headers.get("x-goog-api-key", "")
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {
+                                    "text": '{"email_subject":"Hello", "email_content":"A note", "follow_up_strategy":"Follow up next week"}'
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+        )
+
+    monkeypatch.setenv("AI_PROVIDER", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
+    monkeypatch.setattr(ai_service, "_AI_HTTP_TRANSPORT", httpx.MockTransport(handler))
+
+    response = client.post(
+        "/intelligence/outreach",
+        json={"lead_id": lead_id, "tone": "professional"},
+    )
+
+    assert response.status_code == 201
+    assert response.json()["email_subject"] == "Hello"
+    assert observed["api_key"] == "test-gemini-key"
+    assert "/models/gemini-2.5-flash:generateContent" in observed["url"]
+
+
+def test_grok_provider_scores_and_validates_lead(
+    client: TestClient,
+    db_session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    lead_id = _create_lead(db_session_factory)
+    observed: dict[str, str] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        observed["url"] = str(request.url)
+        observed["authorization"] = request.headers.get("authorization", "")
+        return httpx.Response(
+            200,
+            json={
+                "output": [
+                    {
+                        "type": "message",
+                        "content": [
+                            {
+                                "type": "output_text",
+                                "text": '{"lead_score":71,"conversion_probability":0.71,"priority_level":"high","scoring_factors":{"fit":"strong"}}',
+                            }
+                        ],
+                    }
+                ]
+            },
+        )
+
+    monkeypatch.setenv("AI_PROVIDER", "grok")
+    monkeypatch.setenv("XAI_API_KEY", "test-xai-key")
+    monkeypatch.setattr(ai_service, "_AI_HTTP_TRANSPORT", httpx.MockTransport(handler))
+
+    response = client.post(f"/intelligence/score/{lead_id}")
+
+    assert response.status_code == 200
+    assert response.json()["lead_score"] == 71
+    assert observed["authorization"] == "Bearer test-xai-key"
+    assert observed["url"] == "https://api.x.ai/v1/responses"

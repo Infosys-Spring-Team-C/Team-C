@@ -16,10 +16,13 @@ import jwt
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.api import leads as leads_api
 from app.database import get_db
+from app.api.leads import MAX_CSV_BYTES
 from database.models import Base, Lead
 from main import app
 
@@ -54,6 +57,8 @@ def client(
 ) -> Generator[TestClient, None, None]:
     """Provide a client whose database dependency uses the test database."""
     monkeypatch.setenv("JWT_SECRET_KEY", TEST_JWT_SECRET)
+    monkeypatch.setenv("JWT_ISSUER", "salesgenie-test-auth")
+    monkeypatch.setenv("JWT_AUDIENCE", "salesgenie-test-api")
 
     def override_get_db() -> Generator[Session, None, None]:
         db = db_session_factory()
@@ -64,7 +69,7 @@ def client(
 
     app.dependency_overrides[get_db] = override_get_db
     try:
-        with TestClient(app) as test_client:
+        with TestClient(app, headers=_role_headers("manager")) as test_client:
             yield test_client
     finally:
         app.dependency_overrides.pop(get_db, None)
@@ -89,6 +94,8 @@ def _role_headers(role: str) -> dict[str, str]:
         {
             "sub": f"test-{role}",
             "role": role,
+            "iss": "salesgenie-test-auth",
+            "aud": "salesgenie-test-api",
             "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
         },
         TEST_JWT_SECRET,
@@ -125,7 +132,115 @@ def test_create_lead_missing_fields(client: TestClient) -> None:
     )
 
     assert response.status_code == 422
+
+
+def test_create_lead_rejects_unknown_fields(client: TestClient) -> None:
+    response = client.post("/leads/", json=_lead_payload(compnay_name="typo"))
+
+    assert response.status_code == 422
+
+
+def test_jwt_rejects_untrusted_issuer(client: TestClient) -> None:
+    token = jwt.encode(
+        {
+            "sub": "untrusted",
+            "role": "manager",
+            "iss": "other-service",
+            "aud": "salesgenie-test-api",
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
+        },
+        TEST_JWT_SECRET,
+        algorithm="HS256",
+    )
+    response = client.get("/leads/", headers={"Authorization": f"Bearer {token}"})
+
+    assert response.status_code == 401
     assert "detail" in response.json()
+
+
+def test_lead_routes_require_authentication_and_write_role(client: TestClient) -> None:
+    anonymous = client.get("/leads/", headers={"Authorization": ""})
+    viewer_write = client.post(
+        "/leads/",
+        headers=_role_headers("viewer"),
+        json=_lead_payload(),
+    )
+
+    assert anonymous.status_code == 401
+    assert viewer_write.status_code == 403
+
+
+def test_lead_input_normalizes_names_and_rejects_whitespace(client: TestClient) -> None:
+    invalid = client.post("/leads/", json=_lead_payload(company_name="   "))
+    normalized = client.post(
+        "/leads/",
+        json=_lead_payload(company_name="  Acme Corp  ", contact_name=" Jordan Lee "),
+    )
+
+    assert invalid.status_code == 422
+    assert normalized.status_code == 201
+    assert normalized.json()["company_name"] == "Acme Corp"
+    assert normalized.json()["contact_name"] == "Jordan Lee"
+
+
+def test_lead_duplicate_conflict_and_soft_delete_preserves_row(
+    client: TestClient, db_session_factory: sessionmaker[Session]
+) -> None:
+    created = client.post("/leads/", json=_lead_payload())
+    duplicate = client.post(
+        "/leads/",
+        json=_lead_payload(company_name=" acme corp ", contact_name="jordan lee"),
+    )
+    lead_id = created.json()["lead_id"]
+    deleted = client.delete(f"/leads/{lead_id}", headers=_role_headers("manager"))
+    recreated = client.post("/leads/", json=_lead_payload())
+
+    assert created.status_code == 201
+    assert duplicate.status_code == 409
+    assert deleted.status_code == 204
+    assert recreated.status_code == 201
+    with db_session_factory() as db:
+        original = db.get(Lead, lead_id)
+        assert original is not None
+        assert original.deleted_at is not None
+
+
+def test_database_constraints_reject_invalid_lead_status_and_infinite_revenue(
+    db_session_factory: sessionmaker[Session],
+) -> None:
+    with db_session_factory() as db:
+        db.add(Lead(**_lead_payload(lead_status="unexpected")))
+        with pytest.raises(IntegrityError):
+            db.commit()
+        db.rollback()
+        db.add(Lead(**_lead_payload(revenue=float("inf"))))
+        with pytest.raises(IntegrityError):
+            db.commit()
+
+
+def test_csv_upload_enforces_byte_limit(client: TestClient) -> None:
+    response = client.post(
+        "/leads/upload-csv",
+        files={"file": ("large.csv", b"x" * (MAX_CSV_BYTES + 1), "text/csv")},
+    )
+
+    assert response.status_code == 413
+
+
+def test_update_rejects_null_and_backward_stage(client: TestClient, db_session_factory: sessionmaker[Session]) -> None:
+    with db_session_factory() as db:
+        lead = Lead(**_lead_payload(lead_status="qualified"))
+        db.add(lead)
+        db.commit()
+        lead_id = lead.lead_id
+
+    null_update = client.put(f"/leads/{lead_id}", json={"company_name": None})
+    backward_update = client.put(f"/leads/{lead_id}", json={"lead_status": "contacted"})
+    empty_update = client.put(f"/leads/{lead_id}", json={})
+
+    assert null_update.status_code == 422
+    assert backward_update.status_code == 422
+    assert empty_update.status_code == 422
 
 
 def test_get_lead_by_id(client: TestClient, db_session_factory: sessionmaker[Session]) -> None:
@@ -180,6 +295,11 @@ def test_list_leads_pagination_and_filters(
     assert filtered.status_code == 200
     assert [lead["company_name"] for lead in filtered.json()] == ["Contoso"]
 
+    invalid_filter = client.get("/leads/?lead_status=prospect")
+    invalid_id = client.get("/leads/0")
+    assert invalid_filter.status_code == 422
+    assert invalid_id.status_code == 422
+
 
 def test_update_lead(client: TestClient, db_session_factory: sessionmaker[Session]) -> None:
     """A valid lifecycle stage update is persisted and returned."""
@@ -226,7 +346,7 @@ def test_delete_lead_requires_authorization(
         db.commit()
         lead_id = lead.lead_id
 
-    response = client.delete(f"/leads/{lead_id}")
+    response = client.delete(f"/leads/{lead_id}", headers={"Authorization": ""})
 
     assert response.status_code == 401
 
@@ -316,6 +436,21 @@ def test_csv_upload_missing_required_headers(client: TestClient) -> None:
     ]
 
 
+def test_csv_upload_rejects_unknown_or_duplicate_headers(client: TestClient) -> None:
+    unknown = client.post(
+        "/leads/upload-csv",
+        files={"file": ("bad.csv", b"company_name,industry,contact_name,contat_name\nA,Tech,B,C\n", "text/csv")},
+    )
+    duplicate = client.post(
+        "/leads/upload-csv",
+        files={"file": ("duplicate.csv", b"company_name,industry,contact_name,company_name\nA,Tech,B,C\n", "text/csv")},
+    )
+
+    assert unknown.status_code == 200
+    assert "Unknown columns" in unknown.json()["errors"][0]["error"]
+    assert "unique" in duplicate.json()["errors"][0]["error"]
+
+
 def test_csv_upload_windows_1252_encoding(client: TestClient) -> None:
     """Windows-1252 CSV content is decoded and imported."""
     response = client.post(
@@ -332,3 +467,36 @@ def test_csv_upload_windows_1252_encoding(client: TestClient) -> None:
     assert response.status_code == 200
     assert response.json()["inserted"] == 1
     assert response.json()["errors"] == []
+
+
+def test_csv_upload_batches_insert_rows(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(leads_api, "INSERT_BATCH_SIZE", 2)
+    csv_data = (
+        "company_name,industry,contact_name\n"
+        "Batch A,Technology,Person A\n"
+        "Batch B,Technology,Person B\n"
+        "Batch C,Technology,Person C\n"
+    )
+
+    response = client.post(
+        "/leads/upload-csv",
+        files={"file": ("batch.csv", csv_data, "text/csv")},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["inserted"] == 3
+    assert response.json()["duplicates_skipped"] == 0
+
+
+def test_csv_upload_reports_malformed_quoting(client: TestClient) -> None:
+    csv_data = 'company_name,industry,contact_name\n"unterminated,Technology,Person\n'
+    response = client.post(
+        "/leads/upload-csv",
+        files={"file": ("malformed.csv", csv_data, "text/csv")},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["inserted"] == 0
+    assert "Invalid CSV" in response.json()["errors"][0]["error"]

@@ -11,6 +11,9 @@ from jwt import InvalidTokenError
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 _JWT_ALGORITHM = "HS256"
+READ_ROLES = ["viewer", "sales_rep", "manager", "admin"]
+WRITE_ROLES = ["sales_rep", "manager", "admin"]
+MANAGER_ROLES = ["manager", "admin"]
 
 
 @dataclass(frozen=True)
@@ -36,6 +39,17 @@ def _jwt_secret() -> str:
     return secret
 
 
+def _required_claim_setting(name: str) -> str:
+    """Read a required JWT trust-boundary setting from the environment."""
+    value = os.getenv(name, "").strip()
+    if not value:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Authentication requires {name} to be configured.",
+        )
+    return value
+
+
 def get_current_user(
     credentials: Annotated[
         HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)
@@ -43,8 +57,8 @@ def get_current_user(
 ) -> AuthenticatedUser:
     """Validate a bearer JWT and return its subject and role claims.
 
-    Tokens must be signed with HS256 and contain a non-empty ``sub`` and
-    ``role`` claim. PyJWT verifies the signature and expiry when present.
+    Tokens must be signed with HS256 and contain ``exp``, ``sub``, ``role``,
+    the configured issuer, and the configured API audience.
     """
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise HTTPException(
@@ -58,7 +72,9 @@ def get_current_user(
             credentials.credentials,
             _jwt_secret(),
             algorithms=[_JWT_ALGORITHM],
-            options={"require": ["exp", "sub", "role"]},
+            issuer=_required_claim_setting("JWT_ISSUER"),
+            audience=_required_claim_setting("JWT_AUDIENCE"),
+            options={"require": ["exp", "sub", "role", "iss", "aud"]},
         )
         user_id = claims.get("sub")
         role = claims.get("role")
