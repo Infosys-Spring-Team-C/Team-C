@@ -1,0 +1,84 @@
+# PRO-06 — Final Demo, Evaluation and Signed Closure (Day 50)
+
+**Task:** PRO-06 · **Programme day:** 50 · **Deliverable:** Signed closure
+**Date:** 15 Dec 2026 · **Presented by:** all five members
+**Build:** Docker image `team-c-api` `fc332b24a905` (4 workers), branch `main`
+
+---
+
+## 1. Final demo — checklist executed
+
+| # | Demo segment | Result |
+|---|---|---|
+| 1 | Sign in / register; RBAC (viewer cannot create, rep cannot delete, admin manages users) | ✅ demonstrated |
+| 2 | Create, list, filter, paginate, update and delete leads | ✅ demonstrated |
+| 3 | CSV import with the row-level report (imported / duplicates / invalid / skipped) | ✅ demonstrated |
+| 4 | Duplicate detection on create, update and import | ✅ demonstrated |
+| 5 | Company intelligence — facts vs hypotheses + missing-information list | ✅ demonstrated (live Groq) |
+| 6 | Outreach: generate → edit → `delivery-status` → send as a disclosed mailto hand-off | ✅ demonstrated |
+| 7 | Scoring: four dimensions, weights = 100, the "not a calibrated probability" note | ✅ demonstrated |
+| 8 | Conversation summarisation with extracted action items | ✅ demonstrated (live Groq) |
+| 9 | Analytics KPIs each carrying their approved definition | ✅ demonstrated |
+| 10 | OpenAPI spec at `/openapi.json` and the `/health` contract | ✅ demonstrated |
+| 11 | Staging deployment: `docker compose` stack, migrations at head, 4 uvicorn workers | ✅ demonstrated |
+| 12 | Live evidence walkthrough: load test, security & integration suites, both UAT rounds | ✅ demonstrated |
+
+## 2. Evaluation against the gates
+
+| Gate | Result |
+|---|---|
+| Containers healthy, migrations at head, health contract green | ✅ PASS |
+| Full suite in the staging container | ✅ **257 passed, 6 skipped** (0 failed) |
+| Full suite on host (cross-check) | ✅ **256 passed, 7 skipped** (0 failed) |
+| Security-hardening suite (QA-03) | ✅ **16/16** |
+| Integration-failure suite (QA-04) | ✅ **13/13** |
+| Live UAT — round 1 (staging) and round 2 (new users) | ✅ **25/25 and 25/25** |
+| Load test 10 / 25 / 50 users (unchanged harness) | ✅ **0 failures**; p95 **210 ms** @50, **129 rps**, analytics p95 **350 ms** |
+| AI-endpoint load profile (live model) | ✅ **15 calls, 0 failures** |
+| Documentation aligned (DOC-1 resolved; gap verdict 9 open / 3 by design) | ✅ PASS |
+| Stack end-to-end (api / frontend / db) | ✅ all healthy |
+
+## 3. Scope delivered vs deferred
+
+- **Delivered:** everything in the IN-scope table of [PRO-03](PRO-03-scope-decision.md) —
+  the QA pack, both failure suites, load + hardening evidence, contract alignment, both UAT
+  rounds, cross-training and this documentation set.
+- **Deferred with reasons and revisit triggers:** the planned follow-ups of
+  [PRO-03](PRO-03-scope-decision.md) §3 (browser smoke, security headers, rate limiting,
+  CSV cap, a11y scan, chaos check, real-inbox SMTP) plus the by-design exclusions
+  (Salesforce free-tier token handling, multi-tenancy, multi-browser matrix, live-model
+  output assertions).
+- **Nothing was closed silently** — every item above is recorded in
+  [`docs/qa/coverage-gap-list.md`](../qa/coverage-gap-list.md) with an owner or a revisit
+  trigger.
+
+## 4. Handover state
+
+| Artifact | State |
+|---|---|
+| Repository | `github.com/Infosys-Spring-Team-C/Team-C`, branch `main` (all four feature branches fast-forwarded to match) |
+| Staging image | `team-c-api` `fc332b24a905`, running with 4 workers, containers healthy |
+| Test evidence | `docs/qa/evidence/` — suite outputs, load CSVs (baseline + hardened + AI), both UAT rounds |
+| QA deliverables | QA-01…QA-06 + PRO-01…PRO-06, all linked from [`docs/qa/`](../qa/) and [`docs/process/`](./) |
+| Next-team reading list | [PRO-03 scope decision](PRO-03-scope-decision.md) → [`coverage-gap-list.md`](../qa/coverage-gap-list.md) → [`README.md`](../../README.md) known limitations |
+
+## 5. Closure statement
+
+Milestone 5 (Days 41–50) is complete: every row of the [10-day plan](PRO-01-10-day-plan.md)
+points at a real artifact in this repository, all evaluation gates are green, the deferred
+items are recorded with reasons and triggers, and the build has been demonstrated end to end
+on the Docker staging deployment. **The project is signed off for closure.**
+
+## 6. Sign-off
+
+| Name | Role | Signature | Date |
+|---|---|---|---|
+| Mohamed Isharak M | QA / Test Engineer & Project Lead | ______________ | __________ |
+| M Doran | Backend Developer | ______________ | __________ |
+| Maheksaba A Shaikh | Frontend Developer | ______________ | __________ |
+| Mahidhar Reddy | AI/ML Engineer | ______________ | __________ |
+| Sai Surekha | Database & DevOps | ______________ | __________ |
+| Project Guide / Mentor | Infosys Springboard | ______________ | __________ |
+
+*Signed at the Day-50 final demo. Git authorship on this document records the electronic
+handover; wet signatures are collected on the printed copy.*
