@@ -116,9 +116,10 @@ defect.
 *Precondition:* an authenticated writer.
 *Steps:* call the send endpoint.
 *Acceptance:* `AC-015`
-*Verdict:* **PASS** - with delivery disabled it returns `503 email_transport_not_configured`,
-sends nothing and leaves the campaign unchanged. With `file`/`smtp` it delivers and returns
-`200`; a successful send marks a supplied campaign `sent`. Evidence: `TC-M3-007`, UAT-13.
+*Verdict:* **PASS** - the response is an honest mailto hand-off: `200` with `recipient`/
+`subject` plus a disclosure message, nothing transmitted server-side, invalid input refused
+with `422` and no fake success. Evidence: `TC-M3-007`, UAT-13 (contract: SRS FR-024 / D-05
+revised), `GET /delivery-status` reports the transport mode honestly.
 
 ### SCN-M3-05 - No invented claims
 *Precondition:* a prospect without pain points and without industry.

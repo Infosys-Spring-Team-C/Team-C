@@ -1,6 +1,6 @@
 # Live UAT run
 
-- **Executed:** 2026-12-15 06:57:44 UTC
+- **Executed:** 2026-12-15 08:42:33 UTC
 - **Target:** `http://127.0.0.1:8000`
 - **Operator:** `uat.staging.admin@example.com`
 - **Workflows:** 25
@@ -8,31 +8,31 @@
 
 | ID | Workflow | Requirement | Status | ms |
 |---|---|---|---|---|
-| UAT-01 | Health and readiness | NFR-011 | **PASS** | 8 |
-| UAT-02 | Administrator can sign in | FR-001 / D-04 | **PASS** | 125 |
-| UAT-03 | Wrong password is refused | NFR-005 | **PASS** | 109 |
-| UAT-04 | Unauthenticated access is refused | NFR-005 | **PASS** | 7 |
-| UAT-05 | Create a prospect manually | FR-001, FR-009 | **PASS** | 32 |
+| UAT-01 | Health and readiness | NFR-011 | **PASS** | 7 |
+| UAT-02 | Administrator can sign in | FR-001 / D-04 | **PASS** | 120 |
+| UAT-03 | Wrong password is refused | NFR-005 | **PASS** | 102 |
+| UAT-04 | Unauthenticated access is refused | NFR-005 | **PASS** | 5 |
+| UAT-05 | Create a prospect manually | FR-001, FR-009 | **PASS** | 38 |
 | UAT-06 | Duplicate detection | FR-008 | **PASS** | 25 |
 | UAT-07 | List, search and paginate prospects | FR-002 | **PASS** | 34 |
-| UAT-08 | Move a prospect between lifecycle stages | FR-005 | **PASS** | 26 |
-| UAT-09 | Import prospects from CSV | FR-007, FR-008 | **PASS** | 35 |
-| UAT-10 | Invalid input is rejected cleanly | AC-005 | **PASS** | 12 |
-| UAT-11 | Company intelligence is generated and stored | FR-011..FR-016 | **PASS** | 6965 |
-| UAT-12 | Outreach is generated, edited and retrieved | FR-019..FR-026 | **PASS** | 4261 |
-| UAT-13 | Send hand-off is honest, never faked | FR-024 / D-05 | **PASS** | 42 |
-| UAT-14 | Lead score is explainable and honest | FR-028..FR-031 | **PASS** | 54 |
-| UAT-15 | Next-best-action recommendation | FR-032 | **PASS** | 13004 |
-| UAT-16 | Conversation notes are summarised and stored | FR-036..FR-039 | **PASS** | 2033 |
-| UAT-17 | CRM sync fails safely and is logged | FR-043, FR-045 | **PASS** | 65 |
-| UAT-18 | Dashboard KPIs are computed or honestly withheld | FR-046..FR-050 | **PASS** | 46 |
-| UAT-19 | Follow-up panel data | FR-052 | **PASS** | 18 |
-| UAT-20 | Role-based access control | NFR-005 | **PASS** | 266 |
-| UAT-21 | Delete a prospect | FR-004 | **PASS** | 32 |
-| UAT-22 | CRM field mappings cover both providers | FR-040 | **PASS** | 33 |
-| UAT-23 | Simulated CRM sync covers contact, activity and deal stage | FR-041..FR-043 | **PASS** | 135 |
-| UAT-24 | An invalid CRM operation is refused and not audited | FR-041, AC-024 | **PASS** | 94 |
-| UAT-25 | Conversations page data contract | FR-044, AC-023 | **PASS** | 19701 |
+| UAT-08 | Move a prospect between lifecycle stages | FR-005 | **PASS** | 28 |
+| UAT-09 | Import prospects from CSV | FR-007, FR-008 | **PASS** | 41 |
+| UAT-10 | Invalid input is rejected cleanly | AC-005 | **PASS** | 11 |
+| UAT-11 | Company intelligence is generated and stored | FR-011..FR-016 | **PASS** | 27674 |
+| UAT-12 | Outreach is generated, edited and retrieved | FR-019..FR-026 | **PASS** | 20628 |
+| UAT-13 | Send hand-off is honest, never faked | FR-024 / D-05 | **PASS** | 31 |
+| UAT-14 | Lead score is explainable and honest | FR-028..FR-031 | **PASS** | 45 |
+| UAT-15 | Next-best-action recommendation | FR-032 | **PASS** | 16301 |
+| UAT-16 | Conversation notes are summarised and stored | FR-036..FR-039 | **PASS** | 2421 |
+| UAT-17 | CRM sync fails safely and is logged | FR-043, FR-045 | **PASS** | 71 |
+| UAT-18 | Dashboard KPIs are computed or honestly withheld | FR-046..FR-050 | **PASS** | 38 |
+| UAT-19 | Follow-up panel data | FR-052 | **PASS** | 17 |
+| UAT-20 | Role-based access control | NFR-005 | **PASS** | 251 |
+| UAT-21 | Delete a prospect | FR-004 | **PASS** | 29 |
+| UAT-22 | CRM field mappings cover both providers | FR-040 | **PASS** | 27 |
+| UAT-23 | Simulated CRM sync covers contact, activity and deal stage | FR-041..FR-043 | **PASS** | 101 |
+| UAT-24 | An invalid CRM operation is refused and not audited | FR-041, AC-024 | **PASS** | 80 |
+| UAT-25 | Conversations page data contract | FR-044, AC-023 | **PASS** | 18269 |
 
 ## Detail
 
@@ -55,15 +55,15 @@
 
 ### UAT-05 - Create a prospect manually (PASS)
 
-- created lead id=53 stage=qualified status=Active
+- created lead id=67 stage=qualified status=Active
 
 ### UAT-06 - Duplicate detection (PASS)
 
-- duplicate-check={"is_duplicate": true, "match_reason": "email", "matched_lead_id": "53"}
+- duplicate-check={"is_duplicate": true, "match_reason": "email", "matched_lead_id": "67"}
 
 ### UAT-07 - List, search and paginate prospects (PASS)
 
-- X-Total-Count=49 X-Page=1 X-Page-Size=5
+- X-Total-Count=55 X-Page=1 X-Page-Size=5
 - search returned 3 row(s)
 
 ### UAT-08 - Move a prospect between lifecycle stages (PASS)
@@ -72,7 +72,7 @@
 
 ### UAT-09 - Import prospects from CSV (PASS)
 
-- import report={"filename": "uat-leads.csv", "imported": 2, "duplicates": 1, "invalid": 0, "total_rows": 3, "errors": [{"row": 4, "error": "email already belongs to lead 53"}], "duplicate_rows": [4], "skipped": 1}
+- import report={"filename": "uat-leads.csv", "imported": 2, "duplicates": 1, "invalid": 0, "total_rows": 3, "errors": [{"row": 4, "error": "email already belongs to lead 67"}], "duplicate_rows": [4], "skipped": 1}
 
 ### UAT-10 - Invalid input is rejected cleanly (PASS)
 
@@ -80,12 +80,12 @@
 
 ### UAT-11 - Company intelligence is generated and stored (PASS)
 
-- provider=groq needs=4 opportunities=3
+- provider=groq needs=3 opportunities=3
 - persisted insight rows=1
 
 ### UAT-12 - Outreach is generated, edited and retrieved (PASS)
 
-- campaign id=52 channel=Email body_chars=559
+- campaign id=60 channel=Email body_chars=457
 - draft edit accepted
 - history rows=1
 
@@ -96,7 +96,7 @@
 ### UAT-14 - Lead score is explainable and honest (PASS)
 
 - score=80 priority=hot probability=None factors=8 dimensions=['decision readiness', 'engagement', 'fit', 'intent'] model=external:rule-based
-- latest score id=61
+- latest score id=65
 
 ### UAT-15 - Next-best-action recommendation (PASS)
 
@@ -105,17 +105,17 @@
 
 ### UAT-16 - Conversation notes are summarised and stored (PASS)
 
-- summary='During the call with Ada Fernandes, the team discussed a dispatch backlog and driver turnover. Ada agreed to send the cu' points=3 actions=2
+- summary='During the call with Ada Fernandes, the team discussed a dispatch backlog and driver turnover, and agreed to send the cu' points=4 actions=2
 - stored interactions=1
 
 ### UAT-17 - CRM sync fails safely and is logged (PASS)
 
-- code=crm_not_configured meta={'sync_log_id': 5}
-- sync log rows 4 -> 5
+- code=crm_not_configured meta={'sync_log_id': 13}
+- sync log rows 12 -> 13
 
 ### UAT-18 - Dashboard KPIs are computed or honestly withheld (PASS)
 
-- total_leads=51 conversion_rate=0.1569 pipeline_value=1747000000.0 pending=False definition_present=True
+- total_leads=57 conversion_rate=0.1404 pipeline_value=1771000000.0 pending=False definition_present=True
 
 ### UAT-19 - Follow-up panel data (PASS)
 
@@ -123,7 +123,7 @@
 
 ### UAT-20 - Role-based access control (PASS)
 
-- created viewer id=4
+- created viewer id=9
 - viewer write denied with 403
 - viewer read allowed
 - viewer user administration denied
@@ -140,17 +140,17 @@
 
 ### UAT-23 - Simulated CRM sync covers contact, activity and deal stage (PASS)
 
-- sync_contact: record_type=contact external_id=sim-salesforce-e02f5e2d91
-- activity_log: record_type=activity external_id=sim-salesforce-e02f5e2d91
-- update_stage: record_type=deal external_id=sim-salesforce-e02f5e2d91
-- audit rows verified: [6, 7, 8]
+- sync_contact: record_type=contact external_id=sim-salesforce-378ae6f94d
+- activity_log: record_type=activity external_id=sim-salesforce-378ae6f94d
+- update_stage: record_type=deal external_id=sim-salesforce-378ae6f94d
+- audit rows verified: [14, 15, 16]
 
 ### UAT-24 - An invalid CRM operation is refused and not audited (PASS)
 
-- 422 invalid_operation; sync log rows stayed at 8
-- status={"connectivity": "simulated", "recent_failures": 2, "recent_syncs": 8}
+- 422 invalid_operation; sync log rows stayed at 16
+- status={"connectivity": "simulated", "recent_failures": 4, "recent_syncs": 16}
 
 ### UAT-25 - Conversations page data contract (PASS)
 
-- interaction id=62 points=3 actions=2
+- interaction id=67 points=3 actions=2
 - api_compat maps interaction_date -> created_at for the page

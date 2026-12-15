@@ -130,11 +130,13 @@ BUG-012 is closed.
 
 Both are refused visibly and safely when the live transport is not configured:
 
-* `POST /outreach/send` → with `EMAIL_DELIVERY_MODE=disabled` (the default) it returns
-  `503 email_transport_not_configured` and transmits nothing. With `file` it writes a valid
-  `.eml`; with `smtp` it performs a real SMTP conversation. A transport failure surfaces as
-  `502 email_send_failed`. The successful `file` and local-SMTP-sink paths were exercised end
-  to end; a real inbox was not, because no SMTP credentials were available.
+* `POST /outreach/send` → a **mailto hand-off** (SRS D-05, revised 15 Dec 2026): the server
+  transmits nothing and never claims it did — it returns `200` with `recipient`/`subject` and an
+  explicit disclosure message, and the frontend opens the rep's own mail client. Invalid input
+  is refused with `422` and nothing is prepared. The server-side transport selected by
+  `EMAIL_DELIVERY_MODE` (`disabled` default / `file` / `smtp`) is reported by
+  `GET /outreach/delivery-status` without secrets; the `file` and local-SMTP-sink paths were
+  exercised end to end, a real inbox was not, because no SMTP credentials were available.
 * `POST /crm/sync` → `501 crm_not_configured`, a failure row written to `crm_sync_logs`,
   local records intact. With `"simulate": true` the same endpoint maps the lead onto a
   provider-neutral contact, activity or deal record and writes a `mode=simulated` audit row;

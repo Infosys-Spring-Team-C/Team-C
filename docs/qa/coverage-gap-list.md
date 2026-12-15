@@ -37,7 +37,7 @@ evidence became a gap with an owner action. Status vocabulary:
 | ID | Area | What is not covered | Current mitigation | Recommendation | Priority |
 |---|---|---|---|---|---|
 | GAP-06 | Browser-rendered UI regression | `pytest` never renders the Streamlit UI. The Playwright helpers (`error_hunt.js`, `register_check.js`, …) are manual and kept outside the deliverable tree. | Manual browser audits with evidence (`2026-12-08-browser-*.txt`): desktop 1280 + mobile 390, zero console errors, no horizontal overflow. | Add one CI browser smoke (login -> dashboard -> lead detail) so UI regressions fail the pipeline instead of a human's eyeballs. Chromium-only is an accepted limitation. | Medium |
-| GAP-07 | Real CRM organisations | Every automated CRM test uses a scripted fake transport (by design - a unit suite must never write to a customer's CRM). | Live HubSpot sync was verified manually on 15 Dec 2026 (commit `044e268`, contact `623612955375`, `mode: live` audit row). Salesforce live sync returns `401 INVALID_SESSION_ID` - expired token, not code. | Rotate `SALESFORCE_ACCESS_TOKEN` / `HUBSPOT_ACCESS_TOKEN` before the demo, then re-run `POST /api/v1/crm/sync` once per provider as the live smoke. | High (operator) |
+| GAP-07 | Real CRM organisations | Every automated CRM test uses a scripted fake transport (by design - a unit suite must never write to a customer's CRM). | Live HubSpot sync was verified manually on 15 Dec 2026 (commit `044e268`, contact `623612955375`, `mode: live` audit row). **Salesforce runs on the free tier - a budget design decision**: its tokens are valid for only ~2 hours, so a live Salesforce call requires a token minted immediately beforehand; a `401 INVALID_SESSION_ID` between demos is the expected free-tier behaviour, not a defect. | Before a live Salesforce demo, mint a fresh free-tier token (~2-hour validity is the accepted budget trade-off) and re-run `POST /api/v1/crm/sync` once per provider as the live smoke; refresh the HubSpot token as needed. | By design (budget) - operator demo-prep |
 | GAP-08 | Real SMTP delivery | No test delivers to a real external inbox. | `EMAIL_DELIVERY_MODE=file` plus a local SMTP sink were verified (evidence `2026-12-08-email-delivery.txt`); README documents the limitation. | Run one live send with real SMTP credentials before sign-off. | Medium (operator) |
 | GAP-09 | Live model-provider output quality | `pytest` pins `SALES_GENIE_LLM_PROVIDER=mock` for determinism; no assertion exists on real Groq output. | Live Groq runs verified manually (evidence `2026-11-30-ai-integration-gate-live-groq.txt`); `scripts/check_ai_integration.py` gates all six operations. | BY-DESIGN for assertions (model output is non-deterministic); keep the manual gate in the release checklist. | BY-DESIGN |
 | GAP-10 | PostgreSQL module inside pytest | `tests/test_postgres.py` (6 tests) is skipped: `conftest.py` pins `DATABASE_URL` to a SQLite temp file, so the module can never run under the default command. | Postgres is covered operationally by QA-05: the compose stack runs `alembic upgrade head` against PostgreSQL 16 and all 25 UAT workflows execute against it. | Either parameterise `conftest` behind a `SALES_GENIE_TEST_DB=postgres` flag or accept staging coverage and state it in `regression-suite.md`. | Low |
@@ -74,7 +74,9 @@ evidence became a gap with an owner action. Status vocabulary:
 ## 5. Verdict
 
 - **5 gaps closed with hard evidence this round** (GAP-01 … GAP-05 - QA-02 through QA-06).
-- **10 open gaps**, none of them blockers for the demo: the high-priority item is operator-side
-  credential rotation (GAP-07); the rest are recommended hardening follow-ups with priorities.
-- **4 by-design exclusions** (live-model assertions, tenant isolation, multi-browser, plus the
-  documented manual gates) - each carries its reason so nobody re-opens them by accident.
+- **9 open gaps**, none of them blockers for the demo: one operator demo-prep item
+  (GAP-07 - refresh the Salesforce free-tier token right before a live CRM call, its
+  ~2-hour validity being an accepted budget decision); the rest are recommended hardening
+  follow-ups with priorities.
+- **3 by-design exclusions** (live-model assertions, tenant isolation, multi-browser)
+  - each carries its reason so nobody re-opens them by accident.

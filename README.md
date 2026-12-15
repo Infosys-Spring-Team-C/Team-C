@@ -28,7 +28,7 @@ canonical API, with the outreach and intelligence controls re-applied.
 | JWT authentication, RBAC (`admin`/`manager`/`rep`/`viewer`) | Implemented, tested | `tests/test_api_auth.py` |
 | Company analysis / lead intelligence | Implemented; default AI package (external) | `tests/test_api_ai.py`, `tests/test_merge_integration.py` |
 | Outreach generation + draft persistence + prompt controls | Implemented, tested; generate/refresh, edit, copy, save and record-as-sent in the UI | `tests/test_api_ai.py`, `tests/test_frontend_compat.py` |
-| Email delivery | Implemented: opt-in SMTP transport, `file` outbox for offline verification, and an honest `disabled` default that refuses with `503` (SRS D-05) | `backend/services/mailer.py`, `POST /api/v1/outreach/send`, `tests/test_mailer.py` |
+| Email delivery | Honest **mailto hand-off** (SRS D-05): `POST /api/v1/outreach/send` returns the recipient/subject plus a disclosure message and the browser opens the rep's own mail client; the server-side transport mode (`disabled`/`file`/`smtp`) is reported by `GET /api/v1/outreach/delivery-status` | `backend/routers/outreach.py`, `frontend/app.py`, `tests/test_api_ai.py`, `tests/test_mailer.py` |
 | Lead scoring + explainable factors | Implemented; AI package maps 8 factors onto the 4 SRS dimensions | `tests/test_merge_integration.py`, `tests/test_api_ai.py` |
 | Calibrated conversion probability | **Not implemented** - returns `null` | `lead_scores.conversion_probability` |
 | Conversation summaries | Implemented; default AI package, heuristic fallback; stored in `sales_interactions` | `tests/test_api_ai.py` |
@@ -224,7 +224,7 @@ Base prefix: `/api/v1`. All endpoints except `POST /auth/token`, `POST /auth/reg
 | POST/GET | `/leads/{id}/insights` | Generate / list company intelligence |
 | POST | `/outreach/generate` | Generate and persist a draft |
 | GET | `/outreach/delivery-status` | Report the configured e-mail transport |
-| POST | `/outreach/send` | Deliver via SMTP, or write `.eml` in `file` mode; `503` when disabled |
+| POST | `/outreach/send` | Mailto hand-off: `200` with `recipient`/`subject` + disclosure (no server-side send is claimed); `422` on invalid input |
 | GET/POST | `/leads/{id}/outreach-drafts` | List / save drafts |
 | GET/PATCH | `/outreach/campaigns/{id}` | Read / edit a draft |
 | POST | `/outreach/campaigns/{id}/mark-sent` | Record manual sending |
@@ -354,16 +354,19 @@ and compared object by object: identical 110 columns, 6 foreign keys and 31 inde
 
 ## 10. Known limitations
 
-1. **Email delivery needs a transport.** It is disabled by default; `POST /outreach/send` then
-   refuses with `503` and sends nothing. Set `EMAIL_DELIVERY_MODE=smtp` with `SMTP_*` credentials
-   for real delivery, or `EMAIL_DELIVERY_MODE=file` to write `.eml` messages to
-   `EMAIL_OUTBOX_DIR` for offline verification. The SMTP conversation was verified against a
-   local sink, not a real external inbox, because no SMTP credentials were available.
+1. **Send is a mailto hand-off.** `POST /outreach/send` never transmits server-side: it returns
+   the recipient/subject and a disclosure message, and the browser opens the rep's own mail
+   client (SRS D-05). Server-side delivery stays opt-in - `EMAIL_DELIVERY_MODE=smtp` with
+   `SMTP_*` credentials, or `file` for an outbox - and `GET /outreach/delivery-status` reports
+   the current mode. The SMTP conversation was verified against a local sink, not a real
+   external inbox, because no SMTP credentials were available.
 2. **No calibrated conversion model.** `conversion_probability` is `NULL` for every score,
    including the default external/rule-based path. The returned `probability_band` is explicitly
    labelled uncalibrated and the UI prints "No calibrated model configured".
-3. **Undefined KPIs are `null`.** `pipeline_value`, `average_response_time_days` and
-   `average_sales_cycle_days` require decisions the schema cannot yet support (SRS D-10).
+3. **KPI definitions are approved (SRS D-10 resolved).** `pipeline_value`,
+   `average_response_time_days` and `average_sales_cycle_days` are computed and each carries its
+   approved definition with `pending_definition: false`; a metric with no supporting definition
+   would be `null` instead of a made-up number.
 4. **No verified live CRM sync.** Field maps for Salesforce and HubSpot are documented, dry-run
    previews work, and a clearly-labelled simulator covers contact, activity and deal-stage
    workflows while writing `crm_sync_logs`. A live transport is implemented

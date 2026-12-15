@@ -446,7 +446,9 @@ has everything it needs. `reason` explains a misconfiguration in user-safe langu
 
 ### `POST /api/v1/outreach/send`
 
-Delivers the message through the configured transport (SRS D-05).
+Prepares an honest **mailto hand-off** (SRS D-05, revised 15 Dec 2026): the server performs no
+delivery and never claims one. It validates the request, echoes the recipient/subject and an
+explicit disclosure message, and the frontend opens the rep's own mail client (`mailto:`).
 
 Request (writer role required):
 
@@ -461,7 +463,7 @@ Request (writer role required):
 ```
 
 `campaign_id` is optional; when supplied and it belongs to the same lead, the campaign is marked
-`sent` after a successful delivery.
+`sent`.
 
 `200`:
 
@@ -469,15 +471,11 @@ Request (writer role required):
 {
   "configured": true,
   "success": true,
-  "message": "E-mail sent to dana@acme.test via smtp.",
+  "message": "Mailto redirect prepared; your email client will send the message.",
   "campaign_id": 9,
   "status": "sent",
-  "mode": "smtp",
-  "provider": "smtp",
-  "message_id": "<...@salesgenie.local>",
   "recipient": "dana@acme.test",
-  "location": "smtp.example.com",
-  "sent_at": "2026-12-08T10:00:00+00:00"
+  "subject": "Discovery follow-up"
 }
 ```
 
@@ -486,17 +484,13 @@ Errors:
 | Status | Code | Meaning |
 | --- | --- | --- |
 | `404` | `lead_not_found` | The `lead_id` does not exist. |
-| `422` | `validation_error` | Missing/invalid recipient, subject or body. |
-| `502` | `email_send_failed` | The transport rejected the message (SMTP error). |
-| `503` | `email_transport_not_configured` | Delivery is `disabled`, or SMTP settings are incomplete. Nothing is transmitted. |
+| `422` | `validation_error` | Missing/invalid recipient, subject or body - nothing is prepared. |
 
-Delivery modes are selected with `EMAIL_DELIVERY_MODE`:
-
-* `disabled` (default) - refuse with `503`; nothing is sent.
-* `smtp` - real delivery through `SMTP_HOST` / `SMTP_PORT` / `SMTP_USERNAME` /
-  `SMTP_PASSWORD` / `SMTP_FROM`.
-* `file` - write the RFC-822 message to `EMAIL_OUTBOX_DIR` as a `.eml` file. This exercises the
-  full send path for offline verification without external credentials.
+The server-side transport configuration is reported separately by
+`GET /api/v1/outreach/delivery-status`: `mode` is one of `disabled`, `file`, `smtp`;
+`disabled` (default) simply means no server-side transport exists - which is why the send
+action is a mailto hand-off. No `502`/`503` is returned by this endpoint: the server never
+attempts a transmission it cannot make.
 
 ### `GET /api/v1/leads/{lead_id}/outreach-drafts`
 

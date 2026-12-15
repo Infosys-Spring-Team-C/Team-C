@@ -20,7 +20,7 @@ review so the team does not overclaim.
 | AI intelligence (heuristic) | **Ready to demonstrate** | Deterministic, offline, tested for honesty and validation |
 | AI intelligence (external package) | **Ready to demonstrate with a live Groq key** | Package merged; six-operation gate passes 6/6 with `used_mock=false` on 17 November 2026 |
 | Outreach generation | **Ready to demonstrate** | Draft generation and persistence tested |
-| Email sending | **Ready to demonstrate with a configured transport** | SMTP or file outbox; `disabled` (default) returns `503`; real-inbox delivery not verified |
+| Email sending | **Ready to demonstrate (mailto hand-off)** | `POST /outreach/send` returns recipient/subject + disclosure for the browser `mailto:`; transport mode via `delivery-status`; a real server-side inbox needs SMTP credentials |
 | Lead scoring | **Ready to demonstrate as heuristic** | Four factors, explainable, no fake probability |
 | Conversion probability | **Not implemented** | `null` with an uncalibrated band |
 | Analytics / dashboard data | **Ready to demonstrate, with null KPIs** | Undefined metrics flagged |
@@ -57,11 +57,12 @@ All of the following run from a clean checkout with no external credentials.
 5. **Import a CSV** and show the row-level report (imported, duplicates, invalid, skipped).
 6. **Duplicate detection** on create, update and import.
 7. **Generate company intelligence** and show facts vs hypotheses and the missing-information list.
-8. **Generate an outreach draft**, edit it, show `GET /outreach/delivery-status`, then send it in
-   `file` mode and open the written `.eml` (a `disabled` deployment returns `503`).
+8. **Generate an outreach draft**, edit it, show `GET /outreach/delivery-status`, then send it -
+   the response is the mailto hand-off (recipient/subject + disclosure) that opens the rep's own
+   mail client.
 9. **Score a lead**, show the four factors and the explicit "not a calibrated probability" note.
 10. **Summarise a conversation**, showing extracted action items and the uncertainty list.
-11. **Show analytics** with `null` for undefined KPIs and a definition string.
+11. **Show analytics** with each KPI's approved definition string (`pending_definition: false`).
 12. **Show RBAC**: a `viewer` cannot create; a `rep` cannot delete; only an `admin` can manage
     users.
 13. **Show the OpenAPI spec** at `/openapi.json`.
@@ -97,7 +98,7 @@ Suggested demo script (10 minutes):
 
 | Feature | Current behaviour | SRS reference |
 |---|---|---|
-| Real-inbox email delivery | Implemented transport; `disabled` default refuses with `503`; `file` and local-SMTP-sink paths verified, a real inbox needs operator SMTP credentials | D-05 resolved |
+| Real-inbox email delivery | Send is an honest mailto hand-off (no server-side send is claimed); the opt-in transport paths (`file` outbox, local SMTP sink) were verified earlier, a real inbox needs operator SMTP credentials | D-05 resolved (revised) |
 | Calibrated conversion probability | `conversion_probability = null`; uncalibrated band | FR-041, D-10 |
 | Pipeline value, response time, sales cycle | `null` + `pending_definition = true` | FR-046..FR-053, D-10 |
 | Live CRM sync | Opt-in transport (`CRM_LIVE_ENABLED=true` + credentials); otherwise `501`; `"simulate": true` runs a labelled simulator and writes audit rows | D-06 |
@@ -135,7 +136,7 @@ This snapshot is intentionally conservative; the detailed requirement text remai
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
 | Reviewer expects a working UI | Low | Low | Open `http://127.0.0.1:8501` from the Compose stack; the scoring path and Conversations page are browser-verified, a full human acceptance pass is pending |
-| Reviewer expects AI-generated email to reach a real inbox | Medium | Medium | Show `EMAIL_DELIVERY_MODE=file` or a local SMTP sink, and state plainly that a real inbox needs SMTP credentials; `disabled` returns `503` |
+| Reviewer expects AI-generated email to reach a real inbox | Medium | Medium | Show the mailto hand-off (the rep's own mail client sends) and state plainly that a real server-side inbox needs `EMAIL_DELIVERY_MODE=smtp` + SMTP credentials |
 | Reviewer expects a trained model / accuracy | Medium | High | Show the heuristic methodology note; the UI shows the engine name, not an accuracy figure |
 | Docker build fails on the review machine | Low | Medium | The stack was built and run here; rebuild before the review |
 | External AI path fails after merge | Low | Medium | Run `scripts/check_ai_integration.py` before merging; it must print 6/6 |

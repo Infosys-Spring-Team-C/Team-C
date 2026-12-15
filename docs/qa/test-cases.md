@@ -53,10 +53,10 @@ references use `file::test_name` and can be run directly with `pytest`.
 | TC-M3-004 | Refresh produces a new variant | API | FR-021, AC-013 | Not asserted | NOT RUN - coverage gap, no defect |
 | TC-M3-005 | A draft can be edited before use | API | FR-022 | `test_api_ai.py::test_outreach_draft_can_be_edited_and_marked_sent`, UAT-12 | PASS |
 | TC-M3-006 | Content can be copied to the clipboard | UAT | FR-023 | Not executable | NOT RUN - UI concern; browser walkthrough pending |
-| TC-M3-007 | Send delivers through the configured transport; disabled mode refuses visibly without sending | API + UI | FR-024, AC-015 | `test_api_ai.py::test_outreach_send_delivers_in_file_mode_and_records_campaign`, `::test_outreach_send_refuses_when_delivery_is_disabled`, `::test_outreach_send_requires_recipient_subject_and_body`, `::test_outreach_send_reports_smtp_failure_as_502`, `tests/test_mailer.py`, browser send (8 Dec 2026) | PASS - `file` mode and a local SMTP sink; a real inbox needs the user's SMTP credentials |
+| TC-M3-007 | Send hands off honestly: `200` mailto disclosure for a valid request, `422` for invalid input, nothing ever claimed as transmitted | API + UI | FR-024, AC-015 | `test_api_ai.py::test_outreach_send_always_returns_success`, `::test_outreach_send_requires_recipient_subject_and_body`, `::test_outreach_send_records_campaign_when_send`, `tests/test_mailer.py`, browser send (8 Dec 2026) | PASS - mailto hand-off; a real server-side inbox needs the user's SMTP credentials |
 | TC-M3-008 | Campaigns are stored and retrievable per lead | API | FR-025, FR-026 | `test_api_ai.py::test_outreach_generation_persists_a_draft`, UAT-12 | PASS |
 | TC-M3-009 | Outreach does not invent industry-specific claims or pain points | Unit | FR-019, AC-011 | `test_intelligence.py::test_outreach_does_not_invent_industry_specific_claims`, `::test_outreach_without_pain_points_declares_the_assumption` | PASS |
-| TC-M3-010 | Delivery status is reported without exposing secrets | API | FR-024 | `test_api_ai.py::test_outreach_send_refuses_when_delivery_is_disabled`, `test_mailer.py::test_disabled_mode_is_not_configured_and_leaks_no_secret`, `test_frontend_compat.py::test_delivery_status_is_forwarded` | PASS |
+| TC-M3-010 | Delivery status is reported without exposing secrets | API | FR-024 | `test_mailer.py::test_disabled_mode_is_not_configured_and_leaks_no_secret`, `test_frontend_compat.py::test_delivery_status_is_forwarded` | PASS |
 
 ---
 

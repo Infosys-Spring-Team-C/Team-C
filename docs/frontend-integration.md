@@ -90,7 +90,7 @@ clear "your role cannot perform this action" message.
 | Dashboard | `GET /analytics`, `GET /follow-ups` | `null` metrics mean "not defined", not zero |
 | Lead Management | `GET/POST /leads`, `GET/PATCH/DELETE /leads/{id}`, `POST /leads/import`, `POST /leads/duplicate-check` | Use headers for pagination |
 | Lead Intelligence | `POST/GET /leads/{id}/insights` | Call POST with no body; do not send AI output |
-| Outreach Generator | `POST /outreach/generate`, `GET/POST /leads/{id}/outreach-drafts`, `PATCH /outreach/campaigns/{id}`, `POST .../mark-sent`, `GET /outreach/delivery-status`, `POST /outreach/send` | `send` returns `503` when delivery is disabled and `502` on transport failure; check delivery-status first |
+| Outreach Generator | `POST /outreach/generate`, `GET/POST /leads/{id}/outreach-drafts`, `PATCH /outreach/campaigns/{id}`, `POST .../mark-sent`, `GET /outreach/delivery-status`, `POST /outreach/send` | `send` is a mailto hand-off: `200` with `recipient`/`subject` + disclosure (never a claimed server-side send), `422` on invalid input; check delivery-status for the transport mode |
 | Lead Scoring | `POST/GET /leads/{id}/scores`, `GET /leads/{id}/scores/latest` | `conversion_probability` may be null |
 | Conversation Intelligence | `POST /conversations/summarize`, `GET/POST /leads/{id}/conversations` | Show `missing_or_uncertain` |
 | Follow-up | `GET /follow-ups`, `GET /recommendations/{lead_id}` | Read-only for now |
@@ -186,12 +186,12 @@ st.text_area("Body", value=draft["body"])
 ```
 
 The draft is already persisted. Editing it should `PATCH /outreach/campaigns/{id}`. "Mark sent"
-calls the `mark-sent` endpoint; it records the action and does not send e-mail. To transmit the
-message, `POST /outreach/send` with `lead_id`, `recipient_email`, `subject`, `body` and the
-optional `campaign_id`. It returns `200` when the configured transport accepts the message,
-`503 email_transport_not_configured` when delivery is disabled (the default), and
-`502 email_send_failed` when the relay rejects it. `GET /outreach/delivery-status` reports the
-mode without exposing secrets.
+calls the `mark-sent` endpoint; it records the action and does not send e-mail. To hand the
+message off, `POST /outreach/send` with `lead_id`, `recipient_email`, `subject`, `body` and the
+optional `campaign_id`. It returns `200` with `recipient`, `subject` and an explicit disclosure
+message - the server transmits nothing itself; the frontend builds the `mailto:` URL from those
+fields and the rep's own mail client delivers. Invalid input is refused with `422`.
+`GET /outreach/delivery-status` reports the mode without exposing secrets.
 
 ### Score a lead
 
@@ -246,9 +246,10 @@ Always read `detail` and `code`; do not parse tracebacks or assume a `message` k
 
 ## 7. Display rules (important for honesty)
 
-1. **Null means not defined.** `pipeline_value`, `average_response_time_days` and
-   `average_sales_cycle_days` are `null` with `pending_definition: true`. Render "Not defined
-   (pending SRS decision)" - never `0`.
+1. **Definitions travel with the numbers (SRS D-10 resolved).** `pipeline_value`,
+   `average_response_time_days` and `average_sales_cycle_days` are computed with their approved
+   `definition` and `pending_definition: false`. If a metric ever arrives with a `null` value,
+   render "Not defined" - never `0`.
 2. **Scores are heuristic.** Show `methodology_note` near any score. Do not call it "AI
    probability" or "confidence".
 3. **Hypotheses are not facts.** Style `supported_facts` differently from `possible_needs`,
@@ -257,9 +258,10 @@ Always read `detail` and `code`; do not parse tracebacks or assume a `message` k
    `missing_or_uncertain`.
 5. **Demo data must be labelled.** If you add sample data for a demo, label it in the UI and do not
    seed it into a shared database silently.
-6. **Never imply a send that did not happen.** `mark-sent` is a manual record. Only
-   `POST /outreach/send` transmits e-mail, and the UI must surface the `503`/`502` message
-   unchanged when delivery is unconfigured or fails.
+6. **Never imply a send that did not happen.** `mark-sent` is a manual record, and
+   `POST /outreach/send` only prepares a mailto hand-off - surface its disclosure `message`
+   unchanged and let the browser open the rep's mail client; never render `status: "sent"` as
+   "the server e-mailed the prospect".
 
 ---
 
@@ -295,7 +297,7 @@ Input accepts both canonical values and aliases (`Closed Won`, `Won`, `New`, `Co
 |---|---|
 | `GET /leads` has no `status` filter (only `stage`, `industry`, `query`) | Filter by `stage`, or request the filter in an issue |
 | `PATCH /follow-ups/{id}` is missing | Keep the follow-up list read-only |
-| `POST /outreach/send` is disabled until a transport is configured | Check `GET /outreach/delivery-status`; when `configured=false`, show the returned `503` detail. When configured, `200` means delivered to the transport |
+| `POST /outreach/send` is a mailto hand-off, not a server-side send | Show the returned disclosure `message` and open the `mailto:` link; check `GET /outreach/delivery-status` for the transport mode |
 | `conversion_probability` is null | Show the band + note, never a fake percentage |
 | CRM sync returns 501 | Show the failure and the sync-log entry; do not retry automatically |
 | No refresh endpoint for insights/scores | Call the POST endpoint again to create a new version |

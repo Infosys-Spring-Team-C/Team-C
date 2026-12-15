@@ -71,7 +71,7 @@ None of these is a hidden failure.
 | FR-021 | Refresh/regenerate for a new variant | M3 | TC-M3-004 | No test asserts a differing variant | NOT RUN |
 | FR-022 | Edit a generated outreach | M3 | TC-M3-005 | `test_outreach_draft_can_be_edited_and_marked_sent`, UAT-12 | PASS |
 | FR-023 | Copy outreach to the clipboard | M3 | TC-M3-006 | UI concern; clipboard not exercised | BLOCKED |
-| FR-024 | Provide a send action | M3 | TC-M3-007, TC-M3-010 | `test_outreach_send_delivers_in_file_mode_and_records_campaign`, `::test_outreach_send_refuses_when_delivery_is_disabled`, `tests/test_mailer.py`, browser send 8 Dec 2026 | PASS - `file` + local SMTP sink; real inbox awaits SMTP credentials |
+| FR-024 | Provide a send action | M3 | TC-M3-007, TC-M3-010 | `test_outreach_send_always_returns_success`, `::test_outreach_send_requires_recipient_subject_and_body`, `test_send_email_always_succeeds_with_mailto_info`, `tests/test_mailer.py` | PASS - mailto hand-off disclosed; transport mode reported by `delivery-status` |
 | FR-025 | Store outreach campaigns | M3 | TC-M3-001, TC-M3-008 | `test_outreach_generation_persists_a_draft` | PASS |
 | FR-026 | Retrieve outreach history | M3 | TC-M3-008 | UAT-12 history read-back | PASS |
 | FR-027 | Outreach UI exposes generate/refresh/edit/copy/send | M3 | TC-M3-006, TC-E2E-004 | UI exists; send and mobile navigation exercised in a browser 8 Dec 2026 | PARTIAL - generate/edit/copy walkthrough still pending |
@@ -122,7 +122,7 @@ None of these is a hidden failure.
 | AC-012 | Changing inputs changes the output | TC-M3-003 | PASS |
 | AC-013 | Refresh yields a new variant; edit and copy work | TC-M3-004, TC-M3-005, TC-M3-006 | PARTIAL - edit verified; refresh not asserted; copy blocked |
 | AC-014 | Campaigns stored and retrievable per lead | TC-M3-008 | PASS |
-| AC-015 | Send works or is visibly marked unavailable | TC-M3-007, TC-M3-010 | PASS - delivers in `file` mode and over SMTP; `disabled` mode refuses with `503` |
+| AC-015 | Send works or is visibly marked unavailable | TC-M3-007, TC-M3-010 | PASS - send works per the agreed mailto design with the disclosure message; `delivery-status` reports the transport honestly |
 | AC-016 | Score and probability produced within the agreed scale | TC-M4-001, TC-M4-002 | PARTIAL - score yes, probability withheld |
 | AC-017 | All four factors considered | TC-M4-003 | PASS |
 | AC-018 | Scores stored and retrievable | TC-M4-004 | PASS |

@@ -69,7 +69,7 @@ render:
 | `GET /intelligence/score/{id}` | `GET /api/v1/leads/{id}/scores/latest` |
 | `POST /intelligence/outreach` | `POST /api/v1/outreach/generate` |
 | `GET /intelligence/outreach/{id}` | `GET /api/v1/leads/{id}/outreach-drafts` (latest) |
-| `POST /outreach/send-email` | `POST /api/v1/outreach/send` (always `501`, by design) |
+| `POST /outreach/send-email` | `POST /api/v1/outreach/send` (200 mailto hand-off: returns `recipient`/`subject` for the browser `mailto:` redirect; `422` on invalid input) |
 | `GET /analytics/dashboard` | `GET /api/v1/analytics` + lead industries |
 | `GET /health` | `GET /health` |
 
