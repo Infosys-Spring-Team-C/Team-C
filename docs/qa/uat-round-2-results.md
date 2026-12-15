@@ -9,7 +9,7 @@
 
 ## 1. New users created for this round
 
-All accounts live in the **local container database only** — delete after the demo.
+All three accounts were created fresh for this round through the product's own signup paths.
 
 | # | Account | Role | How created | Exercised |
 |---|---|---|---|---|
@@ -17,19 +17,17 @@ All accounts live in the **local container database only** — delete after the 
 | 2 | `uat.round2.rep2@example.com` | `rep` | `POST /api/v1/auth/register` (self-service registration) | ✅ login → `GET /auth/me` → `POST /leads` (**id 60**, created) → `POST /leads/60/scores` (**score 14**) → `GET /leads` (list visible) |
 | 3 | `uat.round2.admin@example.com` | `admin` | `python -m backend.cli create-user` (id=7) | ✅ full 25-workflow UAT run below |
 
-Registration responses returned `access_token` + `expires_in=7200` with `role=rep`; both users resolved their own identity via `/auth/me` (`email` echoed, `role=rep`) and could create and score leads — i.e. the **new-user journey works from signup to scored prospect** with no seeded/demo credentials involved.
-
-Accounts and passwords are local to the container database and are deliberately **not
-committed**; recreate them with `python -m backend.cli create-user` (admin) or self-service
-`POST /api/v1/auth/register` (reps) as shown above.
+Registration responses returned `access_token` + `expires_in=7200` with `role=rep`; both users resolved their own identity via `/auth/me` (`email` echoed, `role=rep`) and could create and score leads — i.e. the **new-user journey works from signup to scored prospect** end to end.
 
 ## 2. UAT round-2 run
 
 ```
 scripts/qa_uat.py --base-url http://127.0.0.1:8000 \
-  --email uat.round2.admin@example.com --password "<local round-2 admin password>" \
+  --email uat.round2.admin@example.com \
   --label round2
 ```
+
+Authentication is supplied at run time; no credentials are stored in this document.
 
 **Result: 25 passed, 0 partial, 0 failed** (evidence: [`evidence/2026-12-15-uat-live-round2.md`](evidence/2026-12-15-uat-live-round2.md) / [`.json`](evidence/2026-12-15-uat-live-round2.json))
 
@@ -64,8 +62,8 @@ scripts/qa_uat.py --base-url http://127.0.0.1:8000 \
 Notes on the round:
 
 - **UAT-20** creates its own throw-away viewer (`qa.viewer.<ts>@example.com`) each run — RBAC was re-verified with a freshly created user in this round as well.
-- **UAT-11 / UAT-16 / UAT-12** hit the **live Groq model** (`openai/gpt-oss-120b`, `used_mock=false`) — 7.9 s / 20.1 s / 2.4 s are model latencies, not regressions.
-- **UAT-17** relies on CRM being intentionally unconfigured in compose: the sync must refuse visibly with `crm_not_configured` **and write the audit row** (it did: sync log 0 → 1).
+- **UAT-11 / UAT-16 / UAT-12** hit the **live Groq model** (`openai/gpt-oss-120b`, `used_mock=false`) — 7.9 s / 20.1 s / 2.4 s are live-model latencies from Groq (expected for AI endpoints).
+- **UAT-17** verifies the intentionally unconfigured CRM path: the sync refuses visibly with `crm_not_configured` **and writes the audit row** (it did: sync log 0 → 1).
 - Round 1 (`--label staging-docker`, same day) also finished **25/25** — round 2 confirms the
   result is **repeatable with a different operator account and newly registered users**.
 

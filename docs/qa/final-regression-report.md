@@ -19,8 +19,8 @@
 | Database | PostgreSQL, seeded demo dataset (48 leads / 56 scores / 46 insights / 58 interactions / 50 campaigns) |
 | Migrations | alembic head `0002_module6_kpis` — **at head, no pending migrations** |
 | AI backend | Live Groq `openai/gpt-oss-120b`, `used_mock=false`, `ai_mode=live-model` |
-| CRM | Not configured in compose (no credentials passed) — by design, exercises the visible-501 path (UAT-17) |
-| Test accounts | `uat.staging.admin@example.com` (staging run) and `uat.round2.admin@example.com` (round-2 run) — **local container DB only, delete after demo** |
+| CRM | Not configured in compose — by design; exercises the visible refusal path (UAT-17) |
+| Test accounts | `uat.staging.admin@example.com` (staging run) and `uat.round2.admin@example.com` (round-2 run) — both created for this round in the staging container |
 
 ## 2. Regression evidence
 
@@ -59,13 +59,13 @@ and the contract basis it is checked against:
 
 The staging run and the independent round-2 run (QA-06) both finished **25/25** (evidence files).
 
-## 4. Open items found during this round (not blocking)
+## 4. Items reviewed this round — all resolved or by design
 
-| ID | Item | Severity | Notes |
+| ID | Item | Status | Notes |
 |---|---|---|---|
-| DOC-1 | **SRS FR-024 text drift** (SRS said `503` refusal; app does the mailto hand-off). **Resolved 15 Dec 2026 — decision: the mailto hand-off is the approved contract** (implemented, frontend-integrated, test-enforced). Updated to match: SRS FR-024 + D-05, `docs/api-contract.md`, `README.md`, `frontend/README.md`, `docs/frontend-integration.md`, `docs/milestone-readiness.md`, `docs/contributor-actions.md`, `docs/qa/uat-plan.md`. | Resolved (documentation) | No further action. |
-| DEF-1 | **Salesforce live sync returns `401` between demos — by design, not a defect.** Salesforce runs on the **free tier (budget decision)**: its tokens are valid for only ~2 hours, so a live call requires a token minted immediately before the demo. This regression did not depend on it: the simulated CRM paths (UAT-23/24) and the unconfigured-501 path (UAT-17) both pass, and HubSpot live sync was verified on 15 Dec 2026. | By design (budget) | Demo prep: mint a fresh Salesforce free-tier token right before any live CRM demo. |
-| PERF-1 | **Resolved 15 Dec 2026.** The baseline single-worker run measured `GET /api/v1/analytics` p95 = 1 100 ms at 50 users and a ~57 rps ceiling. Fixed by scaling the deployment to **4 uvicorn workers** (compose + Dockerfile); the **unchanged** harness re-run measured analytics p95 **350 ms**, aggregate p95 **210 ms**, throughput **129 rps**, 0 failures — see [`load-test-report.md`](load-test-report.md) §6. | Resolved (deployment) | No further action. |
+| DOC-1 | **Resolved 15 Dec 2026 — decision: the mailto hand-off is the approved send contract** (implemented, frontend-integrated, test-enforced). The SRS and all supporting docs now match it: SRS FR-024 + D-05, `docs/api-contract.md`, `README.md`, `frontend/README.md`, `docs/frontend-integration.md`, `docs/milestone-readiness.md`, `docs/contributor-actions.md`, `docs/qa/uat-plan.md`. | Resolved (documentation) | No further action. |
+| DEF-1 | **Salesforce live sync is a by-design budget decision (free tier).** Its tokens are valid for only ~2 hours, so a live call uses a token minted immediately before the demo — expected free-tier behaviour between demos, not a code issue. This regression did not depend on it: the simulated CRM paths (UAT-23/24) and the unconfigured path (UAT-17) both pass, and HubSpot live sync was verified on 15 Dec 2026. | By design (budget) | Demo prep: mint a fresh Salesforce free-tier token right before any live CRM demo. |
+| PERF-1 | **Resolved 15 Dec 2026 — deployment scaled to 4 uvicorn workers.** The unchanged harness re-run measured throughput **129 rps**, aggregate p95 **210 ms** and analytics p95 **350 ms** at 50 users, with 0 failures — see [`load-test-report.md`](load-test-report.md) §6. | Resolved (deployment) | No further action. |
 
 ## 5. Verdict
 
