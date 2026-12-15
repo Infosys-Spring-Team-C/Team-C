@@ -69,7 +69,7 @@ rm -f salesgenie.db
 ./.venv/bin/python -m backend.cli init-db
 ./.venv/bin/python -m backend.cli create-user \
   --email demo.lead@example.com --role rep --full-name "Demo Lead" \
-  --password 'DemoPass123!'
+  --password '<choose-a-local-demo-password>'
 ./.venv/bin/python -m backend.cli seed-demo --confirm
 
 # Terminal 1 - API
@@ -85,7 +85,7 @@ Open <http://127.0.0.1:8501> and sign in with:
 
 ```
 demo.lead@example.com
-DemoPass123!
+<the local demo password you chose above>
 ```
 
 API documentation: <http://127.0.0.1:8000/docs>

@@ -11,8 +11,8 @@ realistic read-only mix: list and search leads, analytics aggregate,
 follow-ups, CRM status and the sync audit log, plus one lead detail with its
 score list.  Nothing mutates - a load test must not change the demo dataset.
 
-Credentials default to the local demo account and can be overridden with
-``LOADTEST_EMAIL`` / ``LOADTEST_PASSWORD``.
+Email defaults to the local demo account; the password must be supplied at run time
+with ``LOADTEST_PASSWORD`` - no credential values are stored in this repository.
 """
 from __future__ import annotations
 
@@ -22,7 +22,8 @@ import random
 from locust import HttpUser, between, task
 
 EMAIL = os.environ.get("LOADTEST_EMAIL", "demo.qa@example.com")
-PASSWORD = os.environ.get("LOADTEST_PASSWORD", "DemoPass123!")
+# No default on purpose: supplied at run time, never committed.
+PASSWORD = os.environ["LOADTEST_PASSWORD"]
 
 
 class SalesGenieReader(HttpUser):

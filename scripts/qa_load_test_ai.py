@@ -22,8 +22,8 @@ Unlike the read-only profile this one *writes* to the dataset (insights,
 drafts, interactions), which is acceptable on staging and must never be run
 against production data.
 
-Credentials default to the local demo account and can be overridden with
-``LOADTEST_EMAIL`` / ``LOADTEST_PASSWORD``.
+Email defaults to the local demo account; the password must be supplied at run time
+with ``LOADTEST_PASSWORD`` - no credential values are stored in this repository.
 """
 from __future__ import annotations
 
@@ -33,7 +33,8 @@ import random
 from locust import HttpUser, between, task
 
 EMAIL = os.environ.get("LOADTEST_EMAIL", "demo.qa@example.com")
-PASSWORD = os.environ.get("LOADTEST_PASSWORD", "DemoPass123!")
+# No default on purpose: supplied at run time, never committed.
+PASSWORD = os.environ["LOADTEST_PASSWORD"]
 
 TRANSCRIPT = (
     "Call with the prospect, 15 Dec 2026.\n"
