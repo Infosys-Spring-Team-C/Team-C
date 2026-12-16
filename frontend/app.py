@@ -8,6 +8,8 @@ Design: warm peach-and-cream system in ``frontend/theme.py``.
 """
 from __future__ import annotations
 
+import csv
+import io
 import os
 import sys
 import time
@@ -117,10 +119,65 @@ def api_get(endpoint: str, params: dict | None = None, timeout: float = 8.0):
     )
 
 
+#: ``meta`` from the most recent failed API call (for example the per-record
+#: CRM sync attempts and their provider).  ``api_compat`` keeps only the
+#: message, so its detail helper is wrapped here to retain the object the
+#: backend sends alongside the error.
+_ERROR_META: dict = {}
+_compat_detail = api_compat._detail
+
+
+def _detail_with_meta(response) -> str:
+    _ERROR_META.clear()
+    try:
+        payload = response.json()
+    except ValueError:
+        return _compat_detail(response)
+    if isinstance(payload, dict) and isinstance(payload.get("meta"), dict):
+        _ERROR_META.update(payload["meta"])
+    return _compat_detail(response)
+
+
+api_compat._detail = _detail_with_meta
+
+
 def api_post(endpoint: str, json_data: dict | None = None, timeout: float = 30.0):
-    return api_compat.api_post(
+    _ERROR_META.clear()
+    ok, data = api_compat.api_post(
         st.session_state.backend_url, endpoint, json_data=json_data, timeout=timeout
     )
+    if not ok and isinstance(data, dict) and _ERROR_META:
+        data.setdefault("meta", dict(_ERROR_META))
+    return ok, data
+
+
+def crm_sync_error(result: dict) -> str:
+    """Generic sync-failure text plus the first underlying record error.
+
+    A 502 only says every record was rejected; ``meta`` names the provider
+    and the real cause (for example an expired Salesforce session), so the
+    user sees why instead of the transport-level message alone.
+    """
+    message = str(result.get("error") or "The CRM sync could not be completed.")
+    meta = result.get("meta")
+    if not isinstance(meta, dict):
+        return message
+    provider = str(meta.get("provider") or "").strip()
+    records = meta.get("records") if isinstance(meta.get("records"), list) else []
+    record_error = ""
+    for record in records:
+        if isinstance(record, dict) and str(record.get("error") or "").strip():
+            record_error = str(record["error"]).strip()
+            break
+    cause = (
+        f"{provider}: {record_error}"
+        if provider and record_error
+        else provider or record_error
+    )
+    # When the backend already embedded the cause in its message, keep it as is.
+    if not cause or cause in message:
+        return message
+    return f"{message} {cause[:200]}"
 
 
 def _fresh(stamp_key: str, ttl: float) -> bool:
@@ -784,6 +841,50 @@ def page_overview() -> None:
         )
 
 
+def leads_to_csv(rows: list[dict]) -> str:
+    """Directory rows -> CSV text for the Leads export button (BAC-05).
+
+    Column names mirror the backend ``GET /api/v1/leads/export`` download so
+    both files open in the same shape.
+    """
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(
+        [
+            "id",
+            "company_name",
+            "contact_name",
+            "email",
+            "phone",
+            "industry",
+            "lifecycle_stage",
+            "lead_source",
+            "website",
+            "company_size",
+            "annual_revenue",
+            "funding_stage",
+        ]
+    )
+    for lead in rows:
+        writer.writerow(
+            [
+                lead.get("lead_id", ""),
+                lead.get("company_name", ""),
+                lead.get("contact_name", ""),
+                lead.get("email", ""),
+                lead.get("phone", ""),
+                lead.get("industry", ""),
+                lead.get("lifecycle_stage") or lead.get("lead_status", ""),
+                lead.get("lead_source", ""),
+                lead.get("website", ""),
+                lead.get("company_size", ""),
+                lead.get("annual_revenue", ""),
+                lead.get("funding_stage", ""),
+            ]
+        )
+    return buffer.getvalue()
+
+
 def page_leads() -> None:
     header(
         "SalesGenie / Leads",
@@ -834,7 +935,17 @@ def page_leads() -> None:
             if stage != "All stages":
                 filtered = [lead for lead in filtered if lead.get("lead_status") == stage]
 
-            st.caption(f"{len(filtered)} of {len(leads)} prospects")
+            caption_col, export_col = st.columns([4, 1], gap="small")
+            caption_col.caption(f"{len(filtered)} of {len(leads)} prospects")
+            export_col.download_button(
+                "Export CSV",
+                data=leads_to_csv(filtered),
+                file_name="salesgenie_leads.csv",
+                mime="text/csv",
+                icon=":material/download:",
+                key="export_leads_csv",
+                help="Download the prospects currently shown as a CSV file.",
+            )
 
             if not filtered:
                 theme.empty_state("No matching prospects", "Adjust the filters to widen the search.")
@@ -1134,8 +1245,13 @@ def page_intelligence() -> None:
             numeric = float(probability)
             probability_label = "Conversion probability"
             probability_display = f"{numeric * 100:.1f}%" if numeric <= 1 else f"{numeric:.1f}%"
-            probability_note = "Reported by the backend"
-            probability_color = theme.PALETTE["text"]
+            # Attribute the estimate to the model that produced it; the API
+            # supplies the full note (provider, rationale, confidence).
+            probability_note = (
+                str(score.get("probability_note") or "").strip()
+                or "Model estimate reported by the backend"
+            )
+            probability_color = theme.PALETTE["accent"]
         elif band in band_titles:
             # No calibrated model exists (SRS D-10), so show the engine's
             # uncalibrated band instead of a bare "n/a" - labelled as what
@@ -1175,8 +1291,17 @@ def page_intelligence() -> None:
             unsafe_allow_html=True,
         )
 
-        if score.get("reason"):
-            st.caption(score["reason"])
+        # The reason mirrors probability_note when a model estimate was
+        # stored; skip the duplicate line in that case.  Rows written before
+        # the model existed still carry the stale default disclaimer - that
+        # pre-model text is suppressed rather than rendered as a caption.
+        reason = str(score.get("reason") or "").strip()
+        if (
+            reason
+            and reason != probability_note
+            and "No calibrated conversion model" not in reason
+        ):
+            st.caption(reason)
 
         factors = score.get("factors_detail") or []
         if factors:
@@ -1365,8 +1490,13 @@ def page_outreach() -> None:
                 probability_display = (
                     f"{numeric * 100:.1f}%" if numeric <= 1 else f"{numeric:.1f}%"
                 )
-                probability_note = "Reported by the backend"
-                probability_color = theme.PALETTE["text"]
+                # Attribute the estimate to the model that produced it; the
+                # API supplies the full note (provider, rationale, confidence).
+                probability_note = (
+                    str(score.get("probability_note") or "").strip()
+                    or "Model estimate reported by the backend"
+                )
+                probability_color = theme.PALETTE["accent"]
             elif band in band_titles:
                 # Honest stand-in: the uncalibrated band, clearly labelled
                 # (SRS D-10 - never a fabricated percentage).
@@ -1934,7 +2064,7 @@ def page_conversations() -> None:
                 )
                 st.rerun()
             else:
-                theme.error_note(result.get("error", "The CRM sync could not be completed."))
+                theme.error_note(crm_sync_error(result))
         sync_result = st.session_state.get("_crm_sync_result")
         if sync_result:
             record = (sync_result.get("records") or [{}])[0]

@@ -1,7 +1,12 @@
 """Prospect / lead management endpoints (Module 1)."""
 from __future__ import annotations
 
+import csv
+import io
+from collections.abc import Iterator
+
 from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
+from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -29,6 +34,29 @@ from backend.services.leads import (
 )
 
 router = APIRouter(prefix="/api/v1/leads", tags=["leads"])
+
+#: Export columns.  Names are the real ``Lead`` model fields so a download can
+#: be re-imported (or joined with the API JSON) without any renaming.
+_EXPORT_COLUMNS: tuple[str, ...] = (
+    "id",
+    "company_name",
+    "contact_name",
+    "email",
+    "phone",
+    "industry",
+    "lifecycle_stage",
+    "lead_source",
+    "website",
+    "company_size",
+    "annual_revenue",
+    "funding_stage",
+    "owner_id",
+    "created_at",
+    "updated_at",
+)
+
+#: Hard ceiling for a single export so one request can never stream forever.
+_EXPORT_ROW_CAP = 50_000
 
 
 def _duplicate_error(match: Lead, reason: str) -> ApiError:
@@ -135,6 +163,78 @@ def list_leads(
     response.headers["X-Page"] = str(page)
     response.headers["X-Page-Size"] = str(size)
     return [lead_to_read(row) for row in rows]
+
+
+@router.get("/export")
+@router.get("/export/", include_in_schema=False)
+def export_leads_csv(
+    query: str = Query(default="", max_length=200),
+    industry: str = Query(default="", max_length=160),
+    _: Principal = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> StreamingResponse:
+    """SRS Module 1: download every visible lead as a CSV file (BAC-05).
+
+    Applies the same ``query`` and ``industry`` filters as ``GET /api/v1/leads``
+    but ignores paging, capped at ``_EXPORT_ROW_CAP`` rows.  The body is
+    written with the standard ``csv`` module and streamed chunk by chunk so a
+    large directory is never assembled in a single response buffer.
+    """
+    filters = []
+    if query.strip():
+        needle = f"%{query.strip().lower()}%"
+        filters.append(
+            func.lower(Lead.company_name).like(needle)
+            | func.lower(Lead.contact_name).like(needle)
+            | func.lower(Lead.email).like(needle)
+            | func.lower(Lead.industry).like(needle)
+        )
+    if industry.strip():
+        filters.append(func.lower(Lead.industry) == industry.strip().lower())
+
+    base = select(Lead)
+    if filters:
+        base = base.where(*filters)
+    # Rows are materialised up front: the generator below only formats them,
+    # so it never touches the session after the dependency has been closed.
+    rows = db.scalars(
+        base.order_by(Lead.created_at.desc(), Lead.id.desc()).limit(_EXPORT_ROW_CAP)
+    ).all()
+
+    def _stream() -> Iterator[str]:
+        buffer = io.StringIO()
+        writer = csv.writer(buffer)
+        writer.writerow(_EXPORT_COLUMNS)
+        yield buffer.getvalue()
+        for lead in rows:
+            buffer.seek(0)
+            buffer.truncate(0)
+            writer.writerow(
+                [
+                    lead.id,
+                    lead.company_name,
+                    lead.contact_name,
+                    lead.email,
+                    lead.phone,
+                    lead.industry,
+                    lead.lifecycle_stage,
+                    lead.lead_source,
+                    lead.website,
+                    lead.company_size,
+                    lead.annual_revenue,
+                    lead.funding_stage,
+                    lead.owner_id if lead.owner_id is not None else "",
+                    lead.created_at.isoformat() if lead.created_at else "",
+                    lead.updated_at.isoformat() if lead.updated_at else "",
+                ]
+            )
+            yield buffer.getvalue()
+
+    return StreamingResponse(
+        _stream(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": "attachment; filename=salesgenie_leads.csv"},
+    )
 
 
 @router.post("/duplicate-check", response_model=DuplicateCheckResponse)

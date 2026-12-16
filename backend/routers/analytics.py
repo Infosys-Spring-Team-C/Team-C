@@ -392,11 +392,25 @@ def crm_sync(
             else ("failed" if failed == len(live_records) else "partial")
         )
         if overall == "failed":
+            # Surface the dominant underlying record error (e.g. an expired
+            # Salesforce session) so the client can see *why* every record failed.
+            error_counts: dict[str, int] = {}
+            for record in live_records:
+                reason = str(record.get("error") or "").strip()
+                if reason:
+                    error_counts[reason] = error_counts.get(reason, 0) + 1
+            dominant_error = max(error_counts, key=error_counts.get, default="")
+            if dominant_error:
+                if len(dominant_error) > 300:
+                    dominant_error = dominant_error[:300] + "..."
+                detail = f"{provider}: {dominant_error}"
+            else:
+                detail = provider
             raise ApiError(
                 502,
                 "crm_sync_failed",
-                "The CRM transport rejected every record. The attempts are recorded "
-                "in the sync log; no local lead data was changed.",
+                f"The CRM transport rejected every record ({detail}). The attempts "
+                "are recorded in the sync log; no local lead data was changed.",
                 meta={
                     "provider": provider,
                     "operation": operation,

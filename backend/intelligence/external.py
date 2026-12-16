@@ -22,6 +22,7 @@ from typing import Any
 from backend.config import Settings
 from backend.intelligence.contract import (
     ConversationSummary,
+    ConversionEstimate,
     ExecutionInfo,
     IntelligenceError,
     LeadIntelligence,
@@ -376,10 +377,55 @@ class ExternalAIEngine:
                 "probability_band": band,
             }
         )
+        # Live-model conversion estimate (SRS D-10).  When a real provider is
+        # configured, the model is asked for its conversion judgment on this
+        # same lead and the estimate is surfaced attributed to the provider
+        # and model that produced it.  The mock provider's deterministic
+        # stand-in is never surfaced (it is not a model judgment), and a
+        # failed estimate never fails the score: the uncalibrated band
+        # remains the honest fallback.
+        estimate_suffix = ""
+        if not self.used_mock:
+            try:
+                response, _estimate_info = self._run(
+                    "conversion_probability",
+                    {
+                        "lead": lead,
+                        "score": {
+                            "score": result.score,
+                            "qualification_category": result.qualification_category,
+                            "probability_band": band,
+                        },
+                    },
+                )
+                if response.result is not None:
+                    estimate = self._validate(
+                        ConversionEstimate,
+                        self._dump(response.result),
+                        "a conversion estimate",
+                    )
+                    result = result.model_copy(
+                        update={
+                            "conversion_probability": max(
+                                0.0, min(1.0, float(estimate.probability))
+                            ),
+                            "probability_note": (
+                                f"Model estimate by {self.provider} "
+                                f"({self.model}): {estimate.rationale} "
+                                f"Confidence: {estimate.confidence}. A model "
+                                "judgment, not a calibrated statistic - it must "
+                                "not be read as a statistical probability "
+                                "(SRS D-10)."
+                            ),
+                        }
+                    )
+                    estimate_suffix = f"+{self.provider}"
+            except Exception:  # noqa: BLE001 - the optional estimate must never break scoring
+                estimate_suffix = ""
         info = ExecutionInfo(
             engine=self.name,
             provider=self.provider,
-            model="rule-based",
+            model=f"rule-based{estimate_suffix}",
             duration_ms=int((time.perf_counter() - started) * 1000),
             used_mock=False,
         )

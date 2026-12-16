@@ -59,6 +59,18 @@ services:
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      # Live CRM transport (Module 5). Stays in the labelled simulator unless
+      # CRM_LIVE_ENABLED=true AND the provider's credentials are present; the UI
+      # reads GET /crm/status and switches to the live wording automatically.
+      CRM_LIVE_ENABLED: ${CRM_LIVE_ENABLED:-false}
+      SALESFORCE_INSTANCE_URL: ${SALESFORCE_INSTANCE_URL:-}
+      SALESFORCE_ACCESS_TOKEN: ${SALESFORCE_ACCESS_TOKEN:-}
+      SALESFORCE_API_VERSION: ${SALESFORCE_API_VERSION:-60.0}
+      HUBSPOT_ACCESS_TOKEN: ${HUBSPOT_ACCESS_TOKEN:-}
+      HUBSPOT_BASE_URL: ${HUBSPOT_BASE_URL:-https://api.hubapi.com}
+      CRM_TIMEOUT_SECONDS: ${CRM_TIMEOUT_SECONDS:-10}
+      CRM_MAX_ATTEMPTS: ${CRM_MAX_ATTEMPTS:-3}
+      CRM_BACKOFF_SECONDS: ${CRM_BACKOFF_SECONDS:-0.5}
       EMAIL_DELIVERY_MODE: ${EMAIL_DELIVERY_MODE:-disabled}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}

@@ -354,6 +354,43 @@ def test_score_lead_forwards_thresholds_and_never_invents_probability(stub):
     assert info.model == "rule-based"
 
 
+def test_score_lead_surfaces_a_live_model_estimate(stub):
+    """With a live provider configured, the model's estimate is surfaced
+    attributed to the provider - never as a bare number."""
+    engine = ExternalAIEngine(_settings())
+    engine.used_mock = False  # a real provider is configured
+    stub["graph"].MODE["result"] = {
+        "probability": 0.62,
+        "rationale": "Strong fit and recent engagement.",
+        "confidence": "medium",
+    }
+
+    result, info = engine.score_lead(LEAD)
+
+    call = stub["graph"].CALLS[-1]
+    assert call["operation"] == "conversion_probability"
+    assert call["request"]["lead"] == LEAD
+    assert call["request"]["score"]["score"] == result.score
+    assert result.conversion_probability == 0.62
+    assert "Model estimate by" in result.probability_note
+    assert "not a calibrated statistic" in result.probability_note
+    assert "statistical probability" in result.probability_note
+    assert info.model == "rule-based+stub"
+
+
+def test_score_lead_keeps_the_band_when_the_estimate_fails(stub):
+    """A failed estimate never fails the score: the honest band remains."""
+    engine = ExternalAIEngine(_settings())
+    engine.used_mock = False
+    stub["graph"].MODE["errors"] = ["model timeout"]
+
+    result, info = engine.score_lead(LEAD)
+
+    assert result.conversion_probability is None
+    assert "No calibrated conversion model" in result.probability_note
+    assert info.model == "rule-based"
+
+
 def test_package_errors_become_intelligence_errors(stub):
     stub["graph"].MODE["errors"] = ["provider unavailable"]
     engine = ExternalAIEngine(_settings())

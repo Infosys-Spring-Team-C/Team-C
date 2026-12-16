@@ -94,7 +94,9 @@ def _serialise(row: LeadScore) -> dict[str, Any]:
         # from the same thresholds that set ``priority_level`` so the GET and
         # POST responses always agree.  The note is the contract's own
         # disclaimer - there is still no calibrated model, and the band must
-        # never be read as a statistical probability (SRS D-10).
+        # never be read as a statistical probability (SRS D-10).  When a live
+        # model produced a stored estimate, its attributed note (recorded at
+        # scoring time) is returned instead.
         "probability_band": (
             "high"
             if row.priority_level == "hot"
@@ -102,7 +104,11 @@ def _serialise(row: LeadScore) -> dict[str, Any]:
             if row.priority_level == "warm"
             else "low"
         ),
-        "probability_note": LeadScoreResult.model_fields["probability_note"].default,
+        "probability_note": (
+            row.explanation
+            if row.conversion_probability is not None and row.explanation
+            else LeadScoreResult.model_fields["probability_note"].default
+        ),
         "priority_level": row.priority_level,
         "factors": row.factors,
         "positive_signals": [f["explanation"] for f in row.factors if f.get("signal") == "positive"],
