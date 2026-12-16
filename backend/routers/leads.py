@@ -58,6 +58,10 @@ _EXPORT_COLUMNS: tuple[str, ...] = (
 #: Hard ceiling for a single export so one request can never stream forever.
 _EXPORT_ROW_CAP = 50_000
 
+#: Flush the CSV buffer once it holds at least this many characters, so a large
+#: export streams in a handful of chunks instead of one per row (BAC-02).
+_EXPORT_CHUNK_CHARS = 64 * 1024
+
 
 def _duplicate_error(match: Lead, reason: str) -> ApiError:
     return ApiError(
@@ -202,13 +206,15 @@ def export_leads_csv(
     ).all()
 
     def _stream() -> Iterator[str]:
+        # Batched flushes, not one yield per row: a 5,000-row export used to
+        # make 5,001 separate chunks, and the per-chunk ASGI/HTTP overhead
+        # dominated the response (BAC-02 measured p95 4.4 s at 5,000 rows).
+        # Buffering to ~64 KiB keeps memory bounded while cutting the chunk
+        # count by two orders of magnitude.
         buffer = io.StringIO()
         writer = csv.writer(buffer)
         writer.writerow(_EXPORT_COLUMNS)
-        yield buffer.getvalue()
         for lead in rows:
-            buffer.seek(0)
-            buffer.truncate(0)
             writer.writerow(
                 [
                     lead.id,
@@ -228,7 +234,13 @@ def export_leads_csv(
                     lead.updated_at.isoformat() if lead.updated_at else "",
                 ]
             )
-            yield buffer.getvalue()
+            if buffer.tell() >= _EXPORT_CHUNK_CHARS:
+                yield buffer.getvalue()
+                buffer.seek(0)
+                buffer.truncate(0)
+        tail = buffer.getvalue()
+        if tail:
+            yield tail
 
     return StreamingResponse(
         _stream(),

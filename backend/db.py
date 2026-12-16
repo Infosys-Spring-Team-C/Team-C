@@ -26,6 +26,7 @@ from sqlalchemy import (
     Text,
     create_engine,
     event,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
@@ -167,6 +168,18 @@ class Lead(Base, TimestampMixin):
     __table_args__ = (
         Index("ix_leads_stage_created", "lifecycle_stage", "created_at"),
         Index("ix_leads_company_contact", "company_name", "contact_name"),
+        # ``GET /api/v1/leads`` and ``GET /api/v1/leads/export`` both sort by
+        # ``created_at DESC, id DESC`` with no filter; the composite index can
+        # serve that as a backwards scan instead of a full sort (BAC-02 #1).
+        Index("ix_leads_created_at", "created_at", "id"),
+        # Sales-cycle KPI: converted leads are a small minority of the table,
+        # so a partial index keeps it narrow (BAC-02 #3).
+        Index(
+            "ix_leads_converted_at",
+            "converted_at",
+            sqlite_where=text("converted_at IS NOT NULL"),
+            postgresql_where=text("converted_at IS NOT NULL"),
+        ),
     )
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
@@ -318,6 +331,9 @@ class CRMSyncLog(Base, TimestampMixin):
 
     __table_args__ = (
         Index("ix_crm_sync_provider_status", "provider", "status"),
+        # The 24 h sync-health window on ``GET /api/v1/analytics`` filters on
+        # ``created_at`` alone; this is the highest-churn table (BAC-02 #2).
+        Index("ix_crm_sync_logs_created_at", "created_at"),
     )
 
 

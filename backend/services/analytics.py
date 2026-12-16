@@ -9,11 +9,10 @@ never filled with an invented number or a fabricated zero.
 from __future__ import annotations
 
 import re
-from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import Text, case, func, select
 from sqlalchemy.orm import Session
 
 from backend.config import Settings
@@ -131,61 +130,137 @@ def latest_score_ids():
     )
 
 
+def latest_score_ids():
+    return (
+        select(func.max(LeadScore.id).label("id"))
+        .group_by(LeadScore.lead_id)
+        .subquery()
+    )
+
+
+def _day_key(column, dialect_name: str):
+    """SQL expression that buckets a timestamp by UTC calendar day.
+
+    Written per dialect because neither portable form works everywhere:
+    SQLite has no ``timezone()`` (it stores the UTC text, so slicing it is
+    already correct), while PostgreSQL *does* honour the session time zone
+    when casting a ``timestamptz`` to text, which could push a late-evening
+    lead into the wrong day.  Both return ``YYYY-MM-DD`` as a string, so the
+    caller compares plain ISO dates.
+    """
+    if dialect_name == "postgresql":
+        return func.to_char(func.timezone("UTC", column), "YYYY-MM-DD")
+    return func.substr(func.cast(column, Text), 1, 10)
+
+
 def compute_analytics(db: Session, settings: Settings) -> AnalyticsResponse:
-    leads = db.scalars(select(Lead)).all()
-    total = len(leads)
-    qualified = sum(1 for lead in leads if lead.lifecycle_stage in QUALIFIED_STAGES)
-    converted = sum(1 for lead in leads if lead.lifecycle_stage == "converted")
+    """Aggregate the dashboard with SQL, not by loading the table into Python.
+
+    BAC-02 measured the previous implementation at ``select(Lead).all()``: it
+    materialised every lead (all columns) to count four numbers, so both the
+    database transfer and the API's memory grew O(N) in the lead count.  Every
+    count, average, group-by and date bucket below is now evaluated by the
+    database; only the two genuinely textual passes survive in Python, and both
+    project just the columns they parse:
+
+    * ``annual_revenue`` is free text (``"$50M-$100M"``) with no portable SQL
+      expression, so it is read as a two-column projection for open leads only;
+    * ``scored_leads`` is chart payload that must be serialised anyway, and is
+      now a column projection rather than ORM entities.
+    """
+    dialect = db.get_bind().dialect.name
+
+    total = db.scalar(select(func.count()).select_from(Lead)) or 0
+    qualified = (
+        db.scalar(
+            select(func.count())
+            .select_from(Lead)
+            .where(Lead.lifecycle_stage.in_(tuple(QUALIFIED_STAGES)))
+        )
+        or 0
+    )
+    converted = (
+        db.scalar(
+            select(func.count())
+            .select_from(Lead)
+            .where(Lead.lifecycle_stage == "converted")
+        )
+        or 0
+    )
 
     latest = latest_score_ids()
-    scores = list(
-        db.scalars(select(LeadScore.score).where(LeadScore.id.in_(select(latest.c.id)))).all()
-    )
-    average_score = round(sum(scores) / len(scores), 1) if scores else None
+    latest_ids = select(latest.c.id)
 
-    stage_counts = Counter(lead.lifecycle_stage for lead in leads)
+    average_raw = db.scalar(
+        select(func.avg(LeadScore.score)).where(LeadScore.id.in_(latest_ids))
+    )
+    average_score = round(float(average_raw), 1) if average_raw is not None else None
+
+    stage_counts = dict(
+        db.execute(
+            select(Lead.lifecycle_stage, func.count()).group_by(Lead.lifecycle_stage)
+        ).all()
+    )
     pipeline = [
         {"stage": stage, "count": stage_counts.get(stage, 0)}
         for stage in LIFECYCLE_STAGES
     ]
 
-    bands = {"0-44": 0, "45-69": 0, "70-100": 0}
-    for score in scores:
-        if score >= 70:
-            bands["70-100"] += 1
-        elif score >= 45:
-            bands["45-69"] += 1
-        else:
-            bands["0-44"] += 1
-    score_distribution = [{"band": band, "count": count} for band, count in bands.items()]
+    # One CASE expression keeps the band boundaries in a single place and lets
+    # the database count all three bands in one grouped pass.
+    band_case = case(
+        (LeadScore.score >= 70, "70-100"),
+        (LeadScore.score >= 45, "45-69"),
+        else_="0-44",
+    )
+    band_counts = dict(
+        db.execute(
+            select(band_case.label("band"), func.count())
+            .where(LeadScore.id.in_(latest_ids))
+            .group_by(band_case)
+        ).all()
+    )
+    score_distribution = [
+        {"band": band, "count": band_counts.get(band, 0)}
+        for band in ("0-44", "45-69", "70-100")
+    ]
 
+    # 14-day activity trend: a ranged, grouped query (served by
+    # ix_leads_created_at) instead of 14 Python passes over every lead.
     today = utcnow().date()
+    since = datetime.combine(today - timedelta(days=13), time.min, tzinfo=timezone.utc)
+    day_expr = _day_key(Lead.created_at, dialect)
+    trend_rows = db.execute(
+        select(day_expr, func.count())
+        .where(Lead.created_at >= since)
+        .group_by(day_expr)
+    ).all()
+    created_by_day = {str(day)[:10]: count for day, count in trend_rows}
     trend: list[dict[str, Any]] = []
     for offset in range(13, -1, -1):
         day = today - timedelta(days=offset)
-        created = sum(1 for lead in leads if lead.created_at and lead.created_at.date() == day)
-        trend.append({"date": day.isoformat(), "activity": created})
+        trend.append(
+            {"date": day.isoformat(), "activity": created_by_day.get(day.isoformat(), 0)}
+        )
 
-    open_amounts = [
-        amount
-        for lead in leads
-        if lead.lifecycle_stage in OPEN_STAGES
-        for amount in (parse_revenue_amount(lead.annual_revenue),)
-        if amount is not None
-    ]
+    # Free-text revenue: two columns, open leads only, parsed in Python.
+    open_rows = db.execute(
+        select(Lead.lifecycle_stage, Lead.annual_revenue).where(
+            Lead.lifecycle_stage.in_(tuple(OPEN_STAGES))
+        )
+    ).all()
+    open_amounts: list[float] = []
+    value_by_stage: dict[str, float] = {}
+    for stage, revenue in open_rows:
+        amount = parse_revenue_amount(revenue)
+        if amount is None:
+            continue
+        open_amounts.append(amount)
+        value_by_stage[stage] = value_by_stage.get(stage, 0.0) + amount
     pipeline_value = round(sum(open_amounts), 2) if open_amounts else None
 
     # Same parsing and same open-stage scope as the pipeline-value KPI, split
     # per stage so the chart always sums back to the headline number.
-    value_by_stage: dict[str, float] = {}
-    for lead in leads:
-        if lead.lifecycle_stage not in OPEN_STAGES:
-            continue
-        amount = parse_revenue_amount(lead.annual_revenue)
-        if amount is not None:
-            value_by_stage[lead.lifecycle_stage] = (
-                value_by_stage.get(lead.lifecycle_stage, 0.0) + amount
-            )
     pipeline_value_by_stage = [
         {"stage": stage, "value": round(value_by_stage[stage], 2)}
         for stage in OPEN_STAGES
@@ -197,48 +272,68 @@ def compute_analytics(db: Session, settings: Settings) -> AnalyticsResponse:
     # the same parser as the pipeline-value KPI so both describe the same
     # reality; unparseable amounts stay ``None`` and are not plotted on the
     # revenue axis rather than being guessed.
-    scored_rows = db.execute(
-        select(Lead, LeadScore)
-        .join(Lead, Lead.id == LeadScore.lead_id)
-        .where(LeadScore.id.in_(select(latest.c.id)))
-    ).all()
+    scored_rows = (
+        db.execute(
+            select(
+                Lead.id,
+                Lead.company_name,
+                Lead.lifecycle_stage,
+                Lead.industry,
+                Lead.annual_revenue,
+                LeadScore.score,
+                LeadScore.priority_level,
+                LeadScore.fit_score,
+                LeadScore.intent_score,
+                LeadScore.engagement_score,
+                LeadScore.decision_readiness_score,
+            )
+            .join(Lead, Lead.id == LeadScore.lead_id)
+            .where(LeadScore.id.in_(latest_ids))
+        )
+        .mappings()
+        .all()
+    )
     scored_leads = [
         {
-            "lead_id": lead.id,
-            "company_name": lead.company_name,
-            "stage": lead.lifecycle_stage,
-            "industry": lead.industry,
-            "score": score.score,
-            "priority": score.priority_level,
-            "fit": score.fit_score,
-            "intent": score.intent_score,
-            "engagement": score.engagement_score,
-            "decision": score.decision_readiness_score,
-            "revenue": parse_revenue_amount(lead.annual_revenue),
+            "lead_id": row["id"],
+            "company_name": row["company_name"],
+            "stage": row["lifecycle_stage"],
+            "industry": row["industry"],
+            "score": row["score"],
+            "priority": row["priority_level"],
+            "fit": row["fit_score"],
+            "intent": row["intent_score"],
+            "engagement": row["engagement_score"],
+            "decision": row["decision_readiness_score"],
+            "revenue": parse_revenue_amount(row["annual_revenue"]),
         }
-        for lead, score in scored_rows
+        for row in scored_rows
     ]
 
+    # Response time: only leads that actually have an interaction can produce a
+    # pair, so the lead side is filtered in SQL rather than scanned in Python.
     first_interactions = dict(
         db.execute(
             select(SalesInteraction.lead_id, func.min(SalesInteraction.interaction_date))
             .group_by(SalesInteraction.lead_id)
         ).all()
     )
+    interaction_lead_rows = db.execute(
+        select(Lead.id, Lead.created_at).where(
+            Lead.id.in_(select(SalesInteraction.lead_id).distinct())
+        )
+    ).all()
     average_response_time = _average_days(
-        [
-            (lead.created_at, first_interactions.get(lead.id))
-            for lead in leads
-            if first_interactions.get(lead.id) is not None
-        ]
+        [(created_at, first_interactions[lead_id]) for lead_id, created_at in interaction_lead_rows]
     )
-    average_sales_cycle = _average_days(
-        [
-            (lead.created_at, lead.converted_at)
-            for lead in leads
-            if lead.lifecycle_stage == "converted" and lead.converted_at is not None
-        ]
-    )
+
+    converted_rows = db.execute(
+        select(Lead.created_at, Lead.converted_at).where(
+            Lead.lifecycle_stage == "converted",
+            Lead.converted_at.is_not(None),
+        )
+    ).all()
+    average_sales_cycle = _average_days([(created, converted) for created, converted in converted_rows])
 
     follow_ups = build_follow_ups(db)
 

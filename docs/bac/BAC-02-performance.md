@@ -94,5 +94,122 @@ Recommended for a **future** migration (hot paths currently unindexed — do not
    Docker host port-forward on `127.0.0.1:8000` so external clients can reach the API for load runs.
 
 ---
-*Method note: harness script kept in the system temp directory only; no repository code, models or
-migrations were modified, and no git operations were performed for this deliverable.*
+
+## 7. Implementation round — the fixes this report recommended
+
+Sections 1–6 are the profiling run against staging, which held only **58
+leads** and therefore could not exercise a query plan. This section ships the
+three fixes §5 called for, then re-measures at the volume the task specifies
+(**5,000+ leads**).
+
+**Reproduce:** `.venv\Scripts\python.exe scripts\bac02_benchmark.py --leads 5000 --samples 40`
+Raw output: [`evidence/2026-12-16-bac02-benchmark-5000-leads.md`](evidence/2026-12-16-bac02-benchmark-5000-leads.md)
+
+### 7.1 Changes shipped
+
+| # | Change | Where |
+|---|---|---|
+| 1 | Index `ix_leads_created_at (created_at, id)` — serves the unfiltered `ORDER BY created_at DESC, id DESC` on list **and** export | `backend/db.py`, migration `alembic/versions/0003_hot_path_indexes.py` |
+| 2 | Index `ix_crm_sync_logs_created_at (created_at)` — the 24 h sync-health window | same |
+| 3 | Partial index `ix_leads_converted_at (converted_at) WHERE converted_at IS NOT NULL` | same |
+| 4 | `compute_analytics()` rewritten to `COUNT`/`GROUP BY`/`AVG` instead of `select(Lead).all()` | `backend/services/analytics.py` |
+| 5 | CSV export batches its stream (was one `yield` per row) | `backend/routers/leads.py` |
+
+`python scripts/render_db_workspace.py` was re-run so the generated
+`init_schema.sql` / `er_diagram.html` stay in step with the ORM
+(`tests/test_db_workspace.py` guards this). The migration was verified
+`upgrade → downgrade → upgrade` on a scratch SQLite file.
+
+### 7.2 Latency table at 5,000 leads (p95 headline)
+
+In-process `TestClient` against the real app — app + SQL time, no network.
+n = 40 measured samples after 5 warm-ups.
+
+| Endpoint | n | avg ms | **p95 ms** | max ms |
+|---|---:|---:|---:|---:|
+| `GET /api/v1/leads?page=1&page_size=50` | 40 | 19.1 | **21.0** | 62.8 |
+| `GET /api/v1/leads?page=1&page_size=500` | 40 | 49.0 | **92.8** | 93.1 |
+| `GET /api/v1/leads/{lead_id}` | 40 | 13.3 | **15.5** | 23.2 |
+| `GET /api/v1/analytics` (dashboard) | 40 | 215.3 | **262.0** | 265.5 |
+| `GET /api/v1/follow-ups` | 40 | 30.5 | **33.2** | 75.1 |
+| `GET /api/v1/crm/sync-logs` | 40 | 23.9 | **30.0** | 33.2 |
+| `GET /api/v1/leads/export` (5,000-row CSV) | 40 | 289.8 | **325.5** | 337.4 |
+| `GET /api/v1/health` (baseline) | 40 | 9.5 | **11.6** | 11.7 |
+
+**Every endpoint stays under p95 100 ms except the dashboard (262 ms) and the
+full 5,000-row CSV export (326 ms)** — both of which are proportional to rows
+returned, not to a missing index.
+
+The export was the worst finding of this round: it previously issued **one
+`yield` per row**, so 5,000 rows meant 5,001 chunks and the per-chunk ASGI
+overhead dominated the response (**p95 4,428 ms** measured before the fix, on
+the identical data). Buffering to 64 KiB per chunk brought it to **326 ms —
+13.6× faster** — with memory still bounded.
+
+### 7.3 SQL aggregation vs. the legacy Python scan
+
+Both implementations run over the same 5,000 seeded rows and return the same
+`AnalyticsResponse`, so the ratio is apples-to-apples (the baseline in
+`scripts/bac02_benchmark.py` is a verbatim copy of the pre-change function,
+including the chart payload and follow-up panel).
+
+| Strategy | avg ms | speed-up |
+|---|---:|---:|
+| Legacy Python scan (`select(Lead).all()`) | 641.1 | 1.0x |
+| SQL aggregation (shipped) | 180.9 | **3.5x** |
+
+**Parity: all 19 response fields match** the legacy implementation
+(`generated_at` excluded) — the rewrite is verified, not assumed.
+
+What stayed in Python, deliberately:
+
+- **`annual_revenue` parsing** — free text (`"$50M-$100M"`) with no portable SQL
+  equivalent. Now a **two-column projection over open leads only** instead of
+  every column of every lead.
+- **`scored_leads`** — chart payload that must be serialised regardless; now a
+  column projection rather than ORM entities.
+
+Everything else (counts, stage groups, score bands, the 14-day trend, averages,
+response/sales-cycle means) is evaluated by the database.
+
+### 7.4 Does the planner actually use the new indexes?
+
+```
+GET /api/v1/leads default sort:
+  SCAN leads USING COVERING INDEX ix_leads_created_at      ← index #1 used ✅
+
+converted-lead count:
+  SEARCH leads USING COVERING INDEX ix_leads_stage_created (lifecycle_stage=?)
+
+sales-cycle KPI (lifecycle_stage = 'converted' AND converted_at IS NOT NULL):
+  SEARCH leads USING INDEX ix_leads_stage_created (lifecycle_stage=?)
+```
+
+**Honest finding:** index **#1 does its job** (the unfiltered sort now scans a
+covering index instead of sorting 5,000 rows). Index **#3 is *not* chosen** for
+the sales-cycle KPI — the planner prefers the pre-existing
+`ix_leads_stage_created` because the query always carries the stage predicate.
+#3 is therefore belt-and-braces (it would serve a `converted_at`-only scan and
+stays narrow thanks to its `WHERE` clause), **not** the win §4 credited it with.
+Index #2 (`crm_sync_logs.created_at`) is not exercised by the seeded volume in
+this run and remains unverified by a plan.
+
+### 7.5 Known limits of this round
+
+- Measured on **SQLite**, in-process. PostgreSQL was not re-benchmarked; the
+  SQL used is portable (`COUNT`/`GROUP BY`/`AVG`, and the day-bucket expression
+  is written per dialect in `_day_key()`), but the numbers are SQLite numbers.
+- Single sequential client — concurrency is still covered by QA-02's Locust
+  run, not here.
+- The dashboard's remaining 262 ms is dominated by serialising ~3,500
+  `scored_leads` rows for the charts. That is response size, not query cost;
+  paginating the chart payload is a separate, undiscussed backlog item.
+- `ix_crm_sync_logs_created_at` (#2) has no plan evidence yet.
+
+---
+*Sections 1–6: method note — the profiling harness lived in the system temp
+directory only; that run modified no repository code, models or migrations.
+Section 7 **does** modify the repository: see `backend/db.py`,
+`backend/services/analytics.py`, `backend/routers/leads.py`,
+`alembic/versions/0003_hot_path_indexes.py` and `scripts/bac02_benchmark.py`,
+and it was re-measured from committed code.*

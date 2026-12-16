@@ -71,6 +71,8 @@ CREATE TABLE IF NOT EXISTS leads (
 );
 CREATE INDEX IF NOT EXISTS ix_leads_company_contact ON leads (company_name, contact_name);
 CREATE INDEX IF NOT EXISTS ix_leads_company_name ON leads (company_name);
+CREATE INDEX IF NOT EXISTS ix_leads_converted_at ON leads (converted_at) WHERE converted_at IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_leads_created_at ON leads (created_at, id);
 CREATE UNIQUE INDEX IF NOT EXISTS ix_leads_email_key ON leads (email_key);
 CREATE INDEX IF NOT EXISTS ix_leads_industry ON leads (industry);
 CREATE INDEX IF NOT EXISTS ix_leads_lifecycle_stage ON leads (lifecycle_stage);
@@ -115,6 +117,7 @@ CREATE TABLE IF NOT EXISTS crm_sync_logs (
 	PRIMARY KEY (id), 
 	FOREIGN KEY(lead_id) REFERENCES leads (id) ON DELETE SET NULL
 );
+CREATE INDEX IF NOT EXISTS ix_crm_sync_logs_created_at ON crm_sync_logs (created_at);
 CREATE INDEX IF NOT EXISTS ix_crm_sync_logs_lead_id ON crm_sync_logs (lead_id);
 CREATE INDEX IF NOT EXISTS ix_crm_sync_logs_status ON crm_sync_logs (status);
 CREATE INDEX IF NOT EXISTS ix_crm_sync_provider_status ON crm_sync_logs (provider, status);
