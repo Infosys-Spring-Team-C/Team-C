@@ -51,10 +51,10 @@ def _persist(db: Session, lead_id: int, intelligence, execution) -> CompanyInsig
 def analyze_lead(
     lead_id: int,
     body: IntelligenceRequest | None = None,
-    _: Principal = Depends(require_writer),
+    principal: Principal = Depends(require_writer),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    lead = get_lead_or_404(db, lead_id)
+    lead = get_lead_or_404(db, lead_id, principal)
     payload = lead_to_dict(lead)
     if body and body.product_service:
         payload["product_service"] = body.product_service
@@ -83,10 +83,10 @@ def analyze_lead(
 @router.get("/api/v1/intelligence/{lead_id}", include_in_schema=False)
 def list_insights(
     lead_id: int,
-    _: Principal = Depends(get_current_user),
+    principal: Principal = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    get_lead_or_404(db, lead_id)
+    get_lead_or_404(db, lead_id, principal)
     rows = db.scalars(
         select(CompanyInsight)
         .where(CompanyInsight.lead_id == lead_id)

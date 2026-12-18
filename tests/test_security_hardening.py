@@ -273,16 +273,18 @@ def test_manager_can_write_and_delete_but_cannot_administer_users(client, manage
 # ---------------------------------------------------------------------------
 
 
-def test_leads_are_workspace_shared_but_authentication_is_the_boundary(
+def test_leads_are_scoped_to_their_owner_and_authentication_is_the_boundary(
     client, rep, lead, admin
 ):
-    """Documented model: one shared workspace; authentication is the boundary.
+    """Object-level access: a rep sees its own leads, never another rep's.
 
-    The product is single-workspace by design (no tenant column in the schema):
-    any authenticated member may read any lead.  What must never happen is
-    *unauthenticated* access, or a caller acting as someone else - both are
-    asserted here.  If a tenant boundary is ever added, revisit this test
-    (see ``docs/qa/coverage-gap-list.md``).
+    Rewritten for **BAC-03 SEC-01**.  The product is still single-workspace by
+    design (no tenant column - see ``docs/qa/coverage-gap-list.md`` GAP-11),
+    but ``leads.owner_id`` is now *enforced*: a second ``rep`` who changes the
+    id in the URL gets **404**, byte-identical to the answer for a lead that
+    does not exist, so ids cannot be enumerated.  ``admin``/``manager`` stay
+    organisation-wide and ``viewer`` keeps read-only workspace visibility; both
+    are listed in ``READ_ALL_ROLES`` in ``backend/deps.py``.
     """
     created = client.post(
         "/api/v1/auth/users",
@@ -301,15 +303,27 @@ def test_leads_are_workspace_shared_but_authentication_is_the_boundary(
     ).json()["access_token"]
     rep2 = {"Authorization": f"Bearer {token2}"}
 
-    # Second authenticated member reads the first member's lead (by design).
+    # Cross-owner read is denied...
     response = client.get(f"/api/v1/leads/{lead['id']}", headers=rep2)
-    assert response.status_code == 200
+    assert response.status_code == 404
+    assert response.json()["code"] == "lead_not_found"
+    # ...and the response is indistinguishable from a genuinely missing lead,
+    # so the 404 cannot be used to probe which ids exist.  ``detail`` only
+    # echoes the id the caller already supplied, which reveals nothing.
+    missing = client.get("/api/v1/leads/999999", headers=rep2)
+    assert missing.status_code == 404
+    assert response.json()["code"] == missing.json()["code"] == "lead_not_found"
+    assert response.json()["meta"] == missing.json()["meta"] is None
 
     # Anonymous callers learn nothing - not even whether the lead exists.
     assert client.get(f"/api/v1/leads/{lead['id']}").status_code == 401
 
     # ...and the second member still holds only the rep role.
     assert client.get("/api/v1/auth/users", headers=rep2).status_code == 403
+
+    # The owner and an administrator are unaffected.
+    assert client.get(f"/api/v1/leads/{lead['id']}", headers=rep).status_code == 200
+    assert client.get(f"/api/v1/leads/{lead['id']}", headers=admin).status_code == 200
 
 
 def test_unknown_ids_return_404_without_leaking_existence(client, viewer, rep):

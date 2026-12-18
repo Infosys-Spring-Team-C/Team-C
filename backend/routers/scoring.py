@@ -125,10 +125,10 @@ def _serialise(row: LeadScore) -> dict[str, Any]:
 @router.post("/api/v1/scoring/{lead_id}", include_in_schema=False)
 def score_lead(
     lead_id: int,
-    _: Principal = Depends(require_writer),
+    principal: Principal = Depends(require_writer),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    lead = get_lead_or_404(db, lead_id)
+    lead = get_lead_or_404(db, lead_id, principal)
     try:
         engine = get_engine()
         result, execution = engine.score_lead(lead_to_dict(lead))
@@ -168,10 +168,10 @@ def score_lead(
 @router.get("/api/v1/scoring/{lead_id}", include_in_schema=False)
 def list_scores(
     lead_id: int,
-    _: Principal = Depends(get_current_user),
+    principal: Principal = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    get_lead_or_404(db, lead_id)
+    get_lead_or_404(db, lead_id, principal)
     rows = db.scalars(
         select(LeadScore)
         .where(LeadScore.lead_id == lead_id)
@@ -183,10 +183,10 @@ def list_scores(
 @router.get("/api/v1/leads/{lead_id}/scores/latest")
 def latest_score(
     lead_id: int,
-    _: Principal = Depends(get_current_user),
+    principal: Principal = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    get_lead_or_404(db, lead_id)
+    get_lead_or_404(db, lead_id, principal)
     row = db.scalar(
         select(LeadScore)
         .where(LeadScore.lead_id == lead_id)

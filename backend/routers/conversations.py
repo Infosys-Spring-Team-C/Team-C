@@ -17,7 +17,7 @@ from backend.deps import Principal, get_current_user, require_writer
 from backend.errors import ApiError
 from backend.intelligence import IntelligenceError, get_engine
 from backend.intelligence.heuristic import analysable_word_count
-from backend.routers._helpers import get_lead_or_404
+from backend.routers._helpers import get_interaction_or_404, get_lead_or_404
 from backend.schemas import ConversationRead, ConversationRequest
 
 router = APIRouter(tags=["conversations"])
@@ -26,10 +26,10 @@ router = APIRouter(tags=["conversations"])
 @router.post("/api/v1/conversations/summarize")
 def summarize_conversation(
     body: ConversationRequest,
-    _: Principal = Depends(require_writer),
+    principal: Principal = Depends(require_writer),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    get_lead_or_404(db, body.lead_id)
+    get_lead_or_404(db, body.lead_id, principal)
     try:
         engine = get_engine()
         summary, execution = engine.summarize_conversation(body.transcript, body.notes)
@@ -65,11 +65,11 @@ def summarize_conversation(
 def save_conversation(
     lead_id: int,
     body: dict[str, Any],
-    _: Principal = Depends(require_writer),
+    principal: Principal = Depends(require_writer),
     db: Session = Depends(get_db),
 ) -> ConversationRead:
     """Persist a summary produced elsewhere (for example by the AI package)."""
-    get_lead_or_404(db, lead_id)
+    get_lead_or_404(db, lead_id, principal)
     summary = body.get("summary") if isinstance(body.get("summary"), dict) else {}
     if not isinstance(summary, dict):
         raise ApiError(422, "invalid_summary", "summary must be an object.")
@@ -95,10 +95,10 @@ def save_conversation(
 @router.get("/api/v1/leads/{lead_id}/conversations", response_model=list[ConversationRead])
 def list_conversations(
     lead_id: int,
-    _: Principal = Depends(get_current_user),
+    principal: Principal = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[ConversationRead]:
-    get_lead_or_404(db, lead_id)
+    get_lead_or_404(db, lead_id, principal)
     rows = db.scalars(
         select(SalesInteraction)
         .where(SalesInteraction.lead_id == lead_id)
@@ -110,10 +110,10 @@ def list_conversations(
 @router.get("/api/v1/conversations/{interaction_id}", response_model=ConversationRead)
 def get_conversation(
     interaction_id: int,
-    _: Principal = Depends(get_current_user),
+    principal: Principal = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ConversationRead:
-    row = db.get(SalesInteraction, interaction_id)
-    if row is None:
-        raise ApiError(404, "interaction_not_found", f"Interaction {interaction_id} was not found.")
+    # Resolved through the owning lead so a rep cannot read another rep's
+    # transcript by guessing interaction ids (BAC-03 SEC-02).
+    row = get_interaction_or_404(db, interaction_id, principal)
     return ConversationRead.model_validate(row)

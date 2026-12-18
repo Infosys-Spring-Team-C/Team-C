@@ -10,10 +10,16 @@ from sqlalchemy.orm import Session
 
 from backend.config import get_settings
 from backend.db import CRMSyncLog, Lead, SalesAnalytics, get_db
-from backend.deps import Principal, get_current_user, require_manager, require_writer
+from backend.deps import (
+    READ_ALL_ROLES,
+    Principal,
+    get_current_user,
+    require_manager,
+    require_writer,
+)
 from backend.errors import ApiError
 from backend.intelligence import IntelligenceError, get_engine
-from backend.routers._helpers import get_lead_or_404
+from backend.routers._helpers import can_access_lead, get_lead_or_404, require_lead_visible
 from backend.schemas import AnalyticsResponse, FollowUpItem
 from backend.services.analytics import build_follow_ups, compute_analytics
 from backend.services.crm import (
@@ -88,10 +94,10 @@ def follow_ups(
 @router.get("/api/v1/recommendations/{lead_id}")
 def recommendation(
     lead_id: int,
-    _: Principal = Depends(get_current_user),
+    principal: Principal = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    lead = get_lead_or_404(db, lead_id)
+    lead = get_lead_or_404(db, lead_id, principal)
     try:
         engine = get_engine()
         result, execution = engine.recommend(lead_to_dict(lead))
@@ -117,6 +123,38 @@ def analytics_insights(
 # ---------------------------------------------------------------------------
 # CRM (Module 5, planned integration - SRS D-06)
 # ---------------------------------------------------------------------------
+def _visible_lead(db: Session, principal: Principal, item: Any) -> Lead | None:
+    """Resolve a requested lead id, hiding leads the caller may not access.
+
+    A ``rep`` must not be able to push another owner's lead to an external CRM
+    or dump it through ``/crm/sync/preview`` (BAC-03 tests 10 and 11).  An
+    invisible lead is reported exactly like a missing one, so the response
+    cannot be used to enumerate ids that exist.
+    """
+    try:
+        lead = db.get(Lead, int(item))
+    except (TypeError, ValueError):
+        return None
+    if lead is None or not can_access_lead(principal, lead):
+        return None
+    return lead
+
+
+def _owns_sync_log(log: CRMSyncLog, principal: Principal) -> bool:
+    """Can ``principal`` act on a sync log that carries no lead id?
+
+    Rows written by the ``crm_not_configured`` path record the requester in
+    ``request_metadata`` instead of a ``lead_id``.  The caller must match that
+    requester (or hold a role in :data:`READ_ALL_ROLES`), so a rep cannot
+    replay or churn another writer's audit rows by guessing log ids.  Rows
+    predating the field are treated as privileged-only.
+    """
+    if principal.role in READ_ALL_ROLES:
+        return True
+    meta = log.request_metadata if isinstance(log.request_metadata, dict) else {}
+    return meta.get("requested_by") == principal.email
+
+
 @router.get("/api/v1/crm/providers")
 def crm_providers(_: Principal = Depends(get_current_user)) -> list[dict[str, Any]]:
     return [
@@ -175,7 +213,7 @@ def validate_mapping(
 @router.post("/api/v1/crm/sync/preview")
 def crm_preview(
     body: dict[str, Any],
-    _: Principal = Depends(require_writer),
+    principal: Principal = Depends(require_writer),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     ids = body.get("lead_ids", [])
@@ -183,10 +221,7 @@ def crm_preview(
         raise ApiError(422, "invalid_lead_ids", "lead_ids must be a list of at most 500 IDs.")
     records = []
     for item in ids:
-        try:
-            lead = db.get(Lead, int(item))
-        except (TypeError, ValueError):
-            lead = None
+        lead = _visible_lead(db, principal, item)
         if lead is None:
             records.append({"lead_id": item, "valid": False, "error": "Lead not found"})
         else:
@@ -245,10 +280,7 @@ def crm_sync(
         records: list[dict[str, Any]] = []
         log_ids: list[int] = []
         for item in raw_ids:
-            try:
-                lead = db.get(Lead, int(item))
-            except (TypeError, ValueError):
-                lead = None
+            lead = _visible_lead(db, principal, item)
             if lead is None:
                 records.append({"lead_id": item, "status": "failed", "error": "Lead not found"})
                 continue
@@ -315,10 +347,7 @@ def crm_sync(
         live_records: list[dict[str, Any]] = []
         live_log_ids: list[int] = []
         for item in raw_ids:
-            try:
-                lead = db.get(Lead, int(item))
-            except (TypeError, ValueError):
-                lead = None
+            lead = _visible_lead(db, principal, item)
             if lead is None:
                 live_records.append(
                     {"lead_id": item, "status": "failed", "error": "Lead not found"}
@@ -520,11 +549,23 @@ def sync_logs(
 @router.post("/api/v1/crm/sync-logs/{log_id}/retry")
 def retry_sync(
     log_id: int,
-    _: Principal = Depends(require_writer),
+    principal: Principal = Depends(require_writer),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     log = db.get(CRMSyncLog, log_id)
     if log is None:
+        raise ApiError(404, "sync_log_not_found", f"Sync log {log_id} was not found.")
+    if log.lead_id is not None:
+        # Retrying replays the stored payload against the CRM, so the underlying
+        # lead must be visible to the caller - otherwise any writer could push
+        # another owner's record by guessing a log id (BAC-03 SEC-02).
+        require_lead_visible(
+            db, principal, log.lead_id, "sync_log_not_found", f"Sync log {log_id}"
+        )
+    elif not _owns_sync_log(log, principal):
+        # Audit-only rows (e.g. ``crm_not_configured``) carry no lead id, so
+        # they fall back to the requester recorded at creation time; otherwise
+        # any writer could churn another writer's audit trail by guessing ids.
         raise ApiError(404, "sync_log_not_found", f"Sync log {log_id} was not found.")
     if log.status == "success":
         raise ApiError(409, "already_succeeded", "Successful CRM operations cannot be retried.")

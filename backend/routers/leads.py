@@ -14,7 +14,7 @@ from backend.config import get_settings
 from backend.db import Lead, get_db, utcnow
 from backend.deps import Principal, get_current_user, require_manager, require_writer
 from backend.errors import ApiError
-from backend.routers._helpers import get_lead_or_404
+from backend.routers._helpers import get_lead_or_404, lead_visibility_filter
 from backend.schemas import (
     DuplicateCheckRequest,
     DuplicateCheckResponse,
@@ -125,7 +125,7 @@ def list_leads(
     industry: str = Query(default="", max_length=160),
     page: int = Query(default=1, ge=1),
     page_size: int | None = Query(default=None, ge=1, le=500),
-    _: Principal = Depends(get_current_user),
+    principal: Principal = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[LeadRead]:
     settings = get_settings()
@@ -155,6 +155,12 @@ def list_leads(
     base = select(Lead)
     if filters:
         base = base.where(*filters)
+    # Object-level visibility: a rep's list (and its X-Total-Count) must not
+    # contain other owners' leads, or the list endpoint becomes the bulk
+    # exfiltration path BAC-03 test 16 demonstrated.
+    visibility = lead_visibility_filter(principal)
+    if visibility is not None:
+        base = base.where(visibility)
 
     total = db.scalar(select(func.count()).select_from(base.subquery())) or 0
     rows = db.scalars(
@@ -174,7 +180,7 @@ def list_leads(
 def export_leads_csv(
     query: str = Query(default="", max_length=200),
     industry: str = Query(default="", max_length=160),
-    _: Principal = Depends(get_current_user),
+    principal: Principal = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> StreamingResponse:
     """SRS Module 1: download every visible lead as a CSV file (BAC-05).
@@ -199,6 +205,11 @@ def export_leads_csv(
     base = select(Lead)
     if filters:
         base = base.where(*filters)
+    # Same object-level visibility as the list endpoint: an export must not be
+    # a way around the per-lead 404 (BAC-03 SEC-01).
+    visibility = lead_visibility_filter(principal)
+    if visibility is not None:
+        base = base.where(visibility)
     # Rows are materialised up front: the generator below only formats them,
     # so it never touches the session after the dependency has been closed.
     rows = db.scalars(
@@ -298,20 +309,20 @@ async def import_csv(
 @router.get("/{lead_id}", response_model=LeadRead)
 def get_lead(
     lead_id: int,
-    _: Principal = Depends(get_current_user),
+    principal: Principal = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> LeadRead:
-    return lead_to_read(get_lead_or_404(db, lead_id))
+    return lead_to_read(get_lead_or_404(db, lead_id, principal))
 
 
 @router.patch("/{lead_id}", response_model=LeadRead)
 def update_lead(
     lead_id: int,
     body: LeadUpdate,
-    _: Principal = Depends(require_writer),
+    principal: Principal = Depends(require_writer),
     db: Session = Depends(get_db),
 ) -> LeadRead:
-    lead = get_lead_or_404(db, lead_id)
+    lead = get_lead_or_404(db, lead_id, principal)
     values = body.model_dump(exclude_unset=True)
 
     new_email = values.get("email")
@@ -337,10 +348,10 @@ def update_lead(
 @router.delete("/{lead_id}", status_code=204)
 def delete_lead(
     lead_id: int,
-    _: Principal = Depends(require_manager),
+    principal: Principal = Depends(require_manager),
     db: Session = Depends(get_db),
 ) -> Response:
-    lead = get_lead_or_404(db, lead_id)
+    lead = get_lead_or_404(db, lead_id, principal)
     db.delete(lead)
     db.commit()
     return Response(status_code=204)

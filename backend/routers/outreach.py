@@ -22,7 +22,7 @@ from backend.db import OutreachCampaign, get_db
 from backend.deps import Principal, get_current_user, require_writer
 from backend.errors import ApiError
 from backend.intelligence import IntelligenceError, get_engine
-from backend.routers._helpers import get_lead_or_404
+from backend.routers._helpers import get_campaign_or_404, get_lead_or_404
 from backend.schemas import (
     OutreachCampaignRead,
     OutreachDraftWrite,
@@ -38,10 +38,10 @@ router = APIRouter(tags=["outreach"])
 @router.post("/api/v1/outreach/generate")
 def generate_outreach(
     body: OutreachRequest,
-    _: Principal = Depends(require_writer),
+    principal: Principal = Depends(require_writer),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    lead = get_lead_or_404(db, body.lead_id)
+    lead = get_lead_or_404(db, body.lead_id, principal)
     try:
         engine = get_engine()
     except IntelligenceError as exc:
@@ -85,10 +85,10 @@ def generate_outreach(
 def save_outreach_draft(
     lead_id: int,
     body: OutreachDraftWrite,
-    _: Principal = Depends(require_writer),
+    principal: Principal = Depends(require_writer),
     db: Session = Depends(get_db),
 ) -> OutreachCampaignRead:
-    get_lead_or_404(db, lead_id)
+    get_lead_or_404(db, lead_id, principal)
     campaign = OutreachCampaign(
         lead_id=lead_id,
         subject=body.subject,
@@ -107,10 +107,10 @@ def save_outreach_draft(
 @router.get("/api/v1/leads/{lead_id}/outreach-drafts", response_model=list[OutreachCampaignRead])
 def list_outreach_drafts(
     lead_id: int,
-    _: Principal = Depends(get_current_user),
+    principal: Principal = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[OutreachCampaignRead]:
-    get_lead_or_404(db, lead_id)
+    get_lead_or_404(db, lead_id, principal)
     rows = db.scalars(
         select(OutreachCampaign)
         .where(OutreachCampaign.lead_id == lead_id)
@@ -122,12 +122,11 @@ def list_outreach_drafts(
 @router.get("/api/v1/outreach/campaigns/{campaign_id}", response_model=OutreachCampaignRead)
 def get_campaign(
     campaign_id: int,
-    _: Principal = Depends(get_current_user),
+    principal: Principal = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> OutreachCampaignRead:
-    campaign = db.get(OutreachCampaign, campaign_id)
-    if campaign is None:
-        raise ApiError(404, "campaign_not_found", f"Outreach draft {campaign_id} was not found.")
+    # A campaign id is a second-order path to someone else's lead (SEC-02).
+    campaign = get_campaign_or_404(db, campaign_id, principal)
     return OutreachCampaignRead.model_validate(campaign)
 
 
@@ -135,12 +134,10 @@ def get_campaign(
 def edit_campaign(
     campaign_id: int,
     body: OutreachDraftWrite,
-    _: Principal = Depends(require_writer),
+    principal: Principal = Depends(require_writer),
     db: Session = Depends(get_db),
 ) -> OutreachCampaignRead:
-    campaign = db.get(OutreachCampaign, campaign_id)
-    if campaign is None:
-        raise ApiError(404, "campaign_not_found", f"Outreach draft {campaign_id} was not found.")
+    campaign = get_campaign_or_404(db, campaign_id, principal)
     campaign.subject = body.subject
     campaign.body = body.body
     campaign.tone = body.tone
@@ -154,12 +151,10 @@ def edit_campaign(
 @router.post("/api/v1/outreach/campaigns/{campaign_id}/mark-sent", response_model=OutreachCampaignRead)
 def mark_sent(
     campaign_id: int,
-    _: Principal = Depends(require_writer),
+    principal: Principal = Depends(require_writer),
     db: Session = Depends(get_db),
 ) -> OutreachCampaignRead:
-    campaign = db.get(OutreachCampaign, campaign_id)
-    if campaign is None:
-        raise ApiError(404, "campaign_not_found", f"Outreach draft {campaign_id} was not found.")
+    campaign = get_campaign_or_404(db, campaign_id, principal)
     campaign.status = "sent"
     db.commit()
     db.refresh(campaign)
@@ -175,10 +170,10 @@ def delivery_status(_: Principal = Depends(get_current_user)) -> dict[str, Any]:
 @router.post("/api/v1/outreach/send")
 def send_outreach(
     body: SendEmailRequest,
-    _principal: Principal = Depends(require_writer),
+    principal: Principal = Depends(require_writer),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    lead = get_lead_or_404(db, body.lead_id)
+    lead = get_lead_or_404(db, body.lead_id, principal)
 
     campaign_id = body.campaign_id
     if campaign_id is not None:
@@ -204,8 +199,8 @@ def send_outreach(
 @router.get("/api/v1/outreach/{lead_id}", response_model=list[OutreachCampaignRead], include_in_schema=False)
 def list_outreach_alias(
     lead_id: int,
-    _: Principal = Depends(get_current_user),
+    principal: Principal = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[OutreachCampaignRead]:
     """Backwards-compatible alias for the original draft endpoint."""
-    return list_outreach_drafts(lead_id=lead_id, _=_, db=db)
+    return list_outreach_drafts(lead_id=lead_id, principal=principal, db=db)

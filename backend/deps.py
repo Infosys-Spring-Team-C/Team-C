@@ -40,8 +40,19 @@ def get_current_user(
     settings = get_settings()
 
     if not settings.auth_enabled:
-        # Explicit, documented development switch.  Never enabled in the
-        # provided Docker configuration.
+        # SEC-03 (BAC-03): this switch used to hand *every* request an admin
+        # principal, so one env-var flip silently disabled all RBAC - it failed
+        # open.  It is now honoured only in ``development``; anywhere else the
+        # API refuses to serve rather than impersonate an administrator.
+        # Staging and CI both pin ``AUTH_ENABLED=true`` (docker-compose.yml,
+        # .github/workflows/ci.yml), so neither is affected.
+        if settings.environment != "development":
+            raise ApiError(
+                503,
+                "auth_disabled",
+                "Authentication is disabled but this environment is not "
+                "'development'; refusing to grant unauthenticated admin access.",
+            )
         return Principal(id=None, email="anonymous@local", role="admin")
 
     if not token:
@@ -85,6 +96,14 @@ def require_roles(*roles: str):
 WRITE_ROLES: Iterable[str] = ("admin", "manager", "rep")
 #: Roles permitted to delete leads and manage users.
 ADMIN_ROLES: Iterable[str] = ("admin", "manager")
+#: Roles that may read **any** lead in the workspace.
+#:
+#: ``admin``/``manager`` are organisation-wide by design (they can delete any
+#: lead, so hiding it from them would be theatre).  ``viewer`` is the read-only
+#: auditor role: it appears in no WRITE/ADMIN set, so it can observe a lead but
+#: can never mutate one.  Every other role - today only ``rep`` - is subject to
+#: object-level ownership checks in ``backend.routers._helpers``.
+READ_ALL_ROLES: frozenset[str] = frozenset({"admin", "manager", "viewer"})
 
 require_writer = require_roles(*WRITE_ROLES)
 require_manager = require_roles(*ADMIN_ROLES)
