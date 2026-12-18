@@ -125,8 +125,7 @@ electronic handover.
 
 | Signatory | Role | Signature | Date |
 |---|---|---|---|
-| Mohamed Isharak M | Team Lead / project lead (QA & backend integration) | 𝐼𝑠ℎ𝑎𝑟𝑎𝑘
-| 15 Dec 2026 |
+| Mohamed Isharak M | Team Lead / project lead (QA & backend integration) | 𝐼𝑠ℎ𝑎𝑟𝑎𝑘| 15 Dec 2026 |
 | M Doran | Backend Developer | ______________ | 15 Dec 2026 |
 | Maheksaba A Shaikh | Frontend Developer | ______________ | 15 Dec 2026 |
 | Mahidhar Reddy | AI/ML Engineer | ______________ | 15 Dec 2026 |
