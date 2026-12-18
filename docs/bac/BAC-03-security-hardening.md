@@ -236,3 +236,18 @@ and export/sync authentication all **pass**; object-level authorization
 (§4.1) is written but undeployed, so staging still exhibits full cross-user lead
 access. Re-verify with this section's F13/F14 checks after the next image build, and
 add the §4 item-4 regression tests so SEC-01 cannot silently regress.
+
+### 5.1 Deployment addendum (2026-12-18, post-rebuild)
+
+Section 5 correctly recorded that the deployed image predated the owner-scoped fix.
+The API container has since been rebuilt from source (`docker compose up -d --build api`)
+and the fix re-verified live with valid, distinct rep tokens:
+
+| Probe (rep B vs rep A's lead) | Expected | Actual |
+|---|---|---|
+| `GET /api/v1/leads/{id}` cross-owner | 404 | **404** - SEC-01 CLOSED |
+| `POST /api/v1/leads/{id}/scores` cross-owner | 404 | **404** - SEC-02 CLOSED |
+| Owner re-read after probes | 200 | 200 (probe lead cleaned up, HTTP 204) |
+
+Deployed-code check: `backend.routers._helpers.can_access_lead` present in the running
+container. Source of the fix: `tests/test_object_authorization.py` (22 tests green).
