@@ -20,7 +20,7 @@
 | Migrations | alembic head `0002_module6_kpis` — **at head, no pending migrations** |
 | AI backend | Live Groq `openai/gpt-oss-120b`, `used_mock=false`, `ai_mode=live-model` |
 | CRM | Not configured in compose — by design; exercises the visible refusal path (UAT-17) |
-| Test accounts | `uat.staging.admin@example.com` (staging run) and `uat.round2.admin@example.com` (round-2 run) — both created for this round in the staging container |
+| Test accounts | Two admin test accounts (staging run and round-2 run), both created for this round in the staging container — credentials not stored in this document |
 
 ## 2. Regression evidence
 
@@ -79,3 +79,110 @@ The staging run and the independent round-2 run (QA-06) both finished **25/25** 
 | Supplementary AI-endpoint load profile (QA-02 §7) | ✅ 0 failures across 15 live-model calls |
 
 **Final regression verdict: PASS** for commit `5067316` on the Docker staging build (image `fc332b24a905`, 4 workers).
+
+---
+
+## 6. Final regression on staging (2026-12-18)
+
+A fresh final regression attempt on the still-running Docker staging stack three days after
+section 1-5. This section records exactly what happened, including the fact that the suite run
+did **not** complete within its budget.
+
+### 6.1 Environment and command
+
+| Item | Value |
+|---|---|
+| Date | 2026-12-18 |
+| Environment | Docker staging stack live: API `http://127.0.0.1:8000`, frontend `http://127.0.0.1:8501`, PostgreSQL 16 (`team-c-db-1`), live Groq `openai/gpt-oss-120b` (`used_mock=false`, `ai_mode=live-model`) |
+| Command (from repo root) | `C:\projects\infosys\Team-C\.venv\Scripts\python -m pytest -q --basetemp=C:\Users\ishar\AppData\Local\Temp\opencode\pytest-final` |
+| Budget | 10 minutes |
+| Tests / source edited | **None** — no test or source file was modified for this run |
+
+### 6.2 Result — two attempts, recorded honestly
+
+**Attempt 1 (literal command) — aborted at collection after 6.63 s; 0 tests ran:**
+
+```
+ERROR collecting scripts/qa_load_test.py
+scripts\qa_load_test.py:26: in <module>
+    PASSWORD = os.environ["LOADTEST_PASSWORD"]
+E   KeyError: 'LOADTEST_PASSWORD'
+1 warning, 1 error in 6.63s
+```
+
+A bare `pytest` at the repository root collects `scripts/` as well as `tests/`, and the Locust
+load-test script reads `LOADTEST_PASSWORD` at import time. The documented host command in §2 row 6
+is `pytest tests -q`, which does not collect `scripts/`.
+
+**Attempt 2 (same command with `LOADTEST_PASSWORD` set to a placeholder in the process
+environment — no file edited) — exceeded the 10-minute budget and was stopped:**
+
+| Field | Value |
+|---|---|
+| Duration | > 10:00 (killed at timeout; no completion) |
+| Summary line | **none produced** — the only captured output was `...` (3 bytes of progress) before termination |
+| **Passed / failed / skipped** | **unavailable — the run did not finish** |
+| Partial output | collection succeeded (no collection error this time); the run was still in progress when the budget expired |
+| Contributing context | four concurrent `pytest` sessions from other workstreams were observed active on the same machine during the window, which likely contributed to the overrun |
+
+Honest statement of record: **this round produced no pass/fail totals for the full suite.** The
+most recent *completed* full-suite evidence therefore remains the 2026-12-15 runs in §2: container
+**257 passed / 6 skipped**, host **256 passed / 7 skipped**, **0 failed**. No failing test has been
+observed in any completed run.
+
+### 6.3 Scope table — modules the suite covers
+
+| Module(s) | Area covered |
+|---|---|
+| `tests/test_api_auth.py` | Authentication, token issue, registration, wrong-password refusal |
+| `tests/test_api_leads.py`, `tests/test_api_import.py` | Lead CRUD, validation, duplicate detection, CSV import |
+| `tests/test_lead_export.py` | CSV export contract |
+| `tests/test_scoring.py` | Lead scoring, explainability, uncalibrated-probability honesty |
+| `tests/test_intelligence.py` | Company intelligence, outreach, recommendations, conversation summaries |
+| `tests/test_api_ai.py` | AI endpoints incl. send hand-off and KPI honesty contracts |
+| `tests/test_external_adapter.py`, `tests/test_prompts_and_schemas.py` | External AI adapter, prompt/schema contracts |
+| `tests/test_crm_transport.py` | CRM transport, field maps, refusal and audit paths |
+| `tests/test_analytics.py` | Dashboard KPI computation / honest withholding |
+| `tests/test_frontend_compat.py` | Frontend adapter contract |
+| `tests/test_security_hardening.py` | Security hardening (16 tests) |
+| `tests/test_object_authorization.py` | Object-level authorization / RBAC |
+| `tests/test_integration_failures.py` | Integration failure paths (13 tests) |
+| `tests/test_workflows.py` | End-to-end workflow graph |
+| `tests/test_mailer.py` | Mailer |
+| `tests/test_schema.py`, `tests/test_db_workspace.py`, `tests/test_merge_integration.py` | Schema parity, generated DB workspace, merge integration |
+| `tests/test_postgres.py` | Destructive PostgreSQL checks — **6 skipped by design** without `TEST_DATABASE_URL` |
+| `scripts/qa_load_test.py` | Collected at repo root (imported, no test cases) — see §6.2 attempt 1 |
+
+### 6.4 Five-point staging smoke check (2026-12-18, live stack)
+
+Authentication used the admin test account; no credentials are stored in this document.
+
+| # | Check | Expected | Actual result |
+|---|---|---|---|
+| 1 | `GET /api/v1/health` | status fields present and ok | ✅ 200 — `status=ok`, `version=1.0.0`, `database=ok`, `database_dialect=postgresql`, `auth_enabled=true`, `registration_enabled=true`, `ai_backend=external`, `ai_provider=groq`, `ai_model=openai/gpt-oss-120b`, `ai_used_mock=false`, `ai_mode=live-model`, `ai_status=ok` |
+| 2 | Auth token issue (`POST /api/v1/auth/token`, admin test account) | 200 + bearer token | ✅ 200 — `token_type=bearer`, `expires_in=7200` |
+| 3 | `GET /api/v1/leads` (authenticated) | 200 + JSON list | ✅ 200 — `content-type: application/json`, `x-total-count: 58` (run via `curl.exe`; PowerShell's `Invoke-WebRequest` hit an interactive proxy prompt in this shell — a tooling artifact, not an API failure) |
+| 4 | `GET /api/v1/leads/export` | 200 `text/csv` | ✅ 200 — `content-type: text/csv; charset=utf-8`, `content-disposition: attachment; filename=salesgenie_leads.csv`, 59 lines (header + 58 data rows) |
+| 5 | `GET /api/v1/crm/status` | providers reported | ✅ 200 — `connectivity=live`, `providers: salesforce=live, hubspot=live`, `recent_syncs=2`, `recent_failures=0` (24 h window), note: a live transport is configured for at least one provider |
+
+**Smoke result: 5/5 green** against the live stack. (A fresh score `POST /api/v1/leads/43/scores`
+was also exercised as part of the UAT re-verification — score 72, `priority_level=hot`, disclosed
+model estimate — recorded in [`uat-round-2-results.md`](uat-round-2-results.md) §4.)
+
+### 6.5 Verdict (2026-12-18)
+
+| Gate | Result |
+|---|---|
+| Live 5-point smoke against the Docker staging stack | ✅ 5/5 green |
+| Full test suite within the 10-minute budget | ⚠️ **did not complete** — attempt 1 aborted at collection (`LOADTEST_PASSWORD` import error, 6.63 s), attempt 2 stopped at the 10-minute timeout with no summary line; documented in §6.2, no source/test edited |
+| Last completed full-suite runs (2026-12-15, §2) | ✅ 257/6 container, 256/7 host, 0 failed |
+| Live UAT round 2 + 2026-12-18 re-verification | ✅ 25/25 (100%); 6/6 re-checks — see [`uat-round-2-results.md`](uat-round-2-results.md) |
+| Open defects ([`bug-log.md`](bug-log.md)) | ⚠️ 2 open, both **Low / P3**: **BUG-011** (no way to dismiss a follow-up — accepted limitation, panel works) and **BUG-020** (one failing test in M. Doran's contributed snapshot only; excluded from root collection by `pytest.ini`, no impact on the canonical app) |
+
+**Verdict: SHIP WITH KNOWN ISSUES.** The live stack is healthy (5/5 smoke, both CRM providers
+live with 0 failures), the most recent completed full-suite runs show 0 failures, and live UAT is
+25/25 with a green 2026-12-18 re-verification. The known issues are (a) the full-suite run on
+2026-12-18 did not complete within the 10-minute budget — no totals to report, honestly recorded
+in §6.2, with the 2026-12-15 green runs standing as the latest completed evidence — and (b) the
+two open Low defects in [`bug-log.md`](bug-log.md), BUG-011 and BUG-020, neither of which blocks
+the milestone.

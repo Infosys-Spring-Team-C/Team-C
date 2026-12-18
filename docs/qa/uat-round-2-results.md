@@ -13,9 +13,9 @@ All three accounts were created fresh for this round through the product's own s
 
 | # | Account | Role | How created | Exercised |
 |---|---|---|---|---|
-| 1 | `uat.round2.rep1@example.com` | `rep` | `POST /api/v1/auth/register` (self-service registration) | ✅ login (OAuth2 token) → `GET /auth/me` → `POST /leads` (**id 59**, created) → `POST /leads/59/scores` (**score 14**) → `GET /leads` (list visible) |
-| 2 | `uat.round2.rep2@example.com` | `rep` | `POST /api/v1/auth/register` (self-service registration) | ✅ login → `GET /auth/me` → `POST /leads` (**id 60**, created) → `POST /leads/60/scores` (**score 14**) → `GET /leads` (list visible) |
-| 3 | `uat.round2.admin@example.com` | `admin` | `python -m backend.cli create-user` (id=7) | ✅ full 25-workflow UAT run below |
+| 1 | round-2 rep test account 1 | `rep` | `POST /api/v1/auth/register` (self-service registration) | ✅ login (OAuth2 token) → `GET /auth/me` → `POST /leads` (**id 59**, created) → `POST /leads/59/scores` (**score 14**) → `GET /leads` (list visible) |
+| 2 | round-2 rep test account 2 | `rep` | `POST /api/v1/auth/register` (self-service registration) | ✅ login → `GET /auth/me` → `POST /leads` (**id 60**, created) → `POST /leads/60/scores` (**score 14**) → `GET /leads` (list visible) |
+| 3 | round-2 admin test account | `admin` | `python -m backend.cli create-user` (id=7) | ✅ full 25-workflow UAT run below |
 
 Registration responses returned `access_token` + `expires_in=7200` with `role=rep`; both users resolved their own identity via `/auth/me` (`email` echoed, `role=rep`) and could create and score leads — i.e. the **new-user journey works from signup to scored prospect** end to end.
 
@@ -23,7 +23,7 @@ Registration responses returned `access_token` + `expires_in=7200` with `role=re
 
 ```
 scripts/qa_uat.py --base-url http://127.0.0.1:8000 \
-  --email uat.round2.admin@example.com \
+  --email <round-2 admin test account> \
   --label round2
 ```
 
@@ -67,12 +67,73 @@ Notes on the round:
 - Round 1 (`--label staging-docker`, same day) also finished **25/25** — round 2 confirms the
   result is **repeatable with a different operator account and newly registered users**.
 
-## 3. Verdict
+## 3. Score and raw data
+
+### 3.1 Exact score
+
+| Metric | Value |
+|---|---|
+| Total test cases | **25** |
+| Passed | **25** |
+| Failed | **0** |
+| Partial | **0** |
+| Skipped | **0** |
+| **Pass rate** | **100.0%** |
+| **Score** | **25/25 (100%)** |
+
+### 3.2 Per-area breakdown
+
+| Area | Workflows | Passed | Failed |
+|---|---|---|---|
+| Health & readiness | UAT-01 | 1 | 0 |
+| Authentication & RBAC | UAT-02, 03, 04, 20 | 4 | 0 |
+| Lead management (create, duplicate, list/search, stage, import, validation, delete) | UAT-05, 06, 07, 08, 09, 10, 21 | 7 | 0 |
+| Intelligence & outreach (research, drafts, send hand-off) | UAT-11, 12, 13 | 3 | 0 |
+| Scoring & recommendations | UAT-14, 15 | 2 | 0 |
+| Conversation intelligence | UAT-16, 25 | 2 | 0 |
+| CRM (refusal path, field maps, simulated sync, invalid op) | UAT-17, 22, 23, 24 | 4 | 0 |
+| Analytics & follow-ups | UAT-18, 19 | 2 | 0 |
+| **Total** | **25** | **25** | **0** |
+
+### 3.3 Raw data
+
+The machine-readable and human-readable raw data for this exact run are the evidence files
+(captured 2026-12-15 07:54:07 UTC, operator = round-2 admin):
+
+- [`evidence/2026-12-15-uat-live-round2.md`](evidence/2026-12-15-uat-live-round2.md) — per-workflow detail with evidence lines and timings
+- [`evidence/2026-12-15-uat-live-round2.json`](evidence/2026-12-15-uat-live-round2.json) — machine-readable: `passed: 25`, `partial: 0`, `failed: 0`, one record per workflow with `status` and `duration_ms`
+
+All numbers in this section are taken directly from those two files; no historical round-2
+value has been altered.
+
+## 4. Re-verification (2026-12-18)
+
+Quick live re-check against the same Docker staging stack (`http://127.0.0.1:8000`, Postgres 16,
+live Groq) three days after the round-2 run. These are point checks, **not** a re-run of the full
+25-workflow suite — the historical round-2 numbers above remain the record of that run.
+Authentication used the admin test account; no credentials are stored in this document.
+
+| # | Check | Actual result (2026-12-18) | vs round 2 |
+|---|---|---|---|
+| 1 | `GET /api/v1/health` | ✅ 200 — `status=ok`, `database=ok`, `database_dialect=postgresql`, `auth_enabled=true`, `registration_enabled=true`, `ai_backend=external`, `ai_provider=groq`, `ai_model=openai/gpt-oss-120b`, `ai_used_mock=false`, `ai_mode=live-model`, `ai_status=ok` | Same as UAT-01 |
+| 2 | Auth token issue (`POST /api/v1/auth/token`) | ✅ 200 — `token_type=bearer`, `expires_in=7200` | Same as UAT-02 |
+| 3 | `GET /api/v1/leads` | ✅ 200 — `x-total-count: 58` | **Differs:** round-2 run saw `X-Total-Count=53` (UAT-07); the demo dataset has since grown by 5 rows from later test runs — not a regression |
+| 4 | `GET /api/v1/leads/export` | ✅ 200 — `content-type: text/csv; charset=utf-8`, `content-disposition: attachment; filename=salesgenie_leads.csv`, 59 lines (header + 58 data rows) | Not covered in round 2; new check |
+| 5 | `GET /api/v1/crm/status` | ✅ 200 — `connectivity=live`, `providers: salesforce=live, hubspot=live`, `recent_syncs=2`, `recent_failures=0` | **Differs:** round-2 UAT-17 exercised the `crm_not_configured` refusal path; a live CRM transport has since been enabled on the stack, and both providers now report live with 0 failures in the 24 h window |
+| 6 | Fresh score `POST /api/v1/leads/43/scores` | ✅ success — new score `id=74`, `score=72`, `priority_level=hot`, `qualification_category=Qualified`, 4 dimensions (fit, engagement, intent, decision readiness), `conversion_probability=0.78`, `probability_band=high` with an explicit `probability_note` that the number is a model estimate, **not** a calibrated statistic (SRS D-10) | **Differs:** the round-2 UAT-14 score was produced by the rule-based engine (`conversion_probability=null`); this fresh score was produced by the live Groq model and therefore carries a disclosed model estimate instead of `null` |
+
+**Re-verification result: 6/6 checks passed on 2026-12-18.** The three differences noted above
+(dataset growth, CRM live transport now enabled, live-model score vs rule-based score) are state
+changes on the staging stack, all explained and none contradicting a round-2 assertion.
+
+## 5. Verdict
 
 | Gate | Result |
 |---|---|
 | New users can register, authenticate and complete the core journey | ✅ PASS (rep1, rep2) |
 | Fresh admin can run the full UAT suite | ✅ PASS (round-2 admin, id=7) |
 | 25 workflows against the Docker staging build | ✅ **25/25 PASS** |
+| Round-2 score | ✅ **25/25 (100%)** — raw data in [`evidence/2026-12-15-uat-live-round2.md`](evidence/2026-12-15-uat-live-round2.md) / [`.json`](evidence/2026-12-15-uat-live-round2.json) |
+| Live re-verification 2026-12-18 | ✅ 6/6 checks passed |
 
 **QA-06 verdict: PASS.**
