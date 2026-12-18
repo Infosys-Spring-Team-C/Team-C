@@ -73,7 +73,7 @@ on the Docker staging deployment. **The project is signed off for closure.**
 
 | Name | Role | Signature | Date |
 |---|---|---|---|
-| Mohamed Isharak M | QA / Test Engineer & Project Lead | ______________ | __________ |
+| Mohamed Isharak M | QA / Test Engineer & Project Lead |𝓘𝓼𝓱𝓪𝓻𝓪𝓴 | 18/12/2026 |
 | M Doran | Backend Developer | ______________ | __________ |
 | Maheksaba A Shaikh | Frontend Developer | ______________ | __________ |
 | Mahidhar Reddy | AI/ML Engineer | ______________ | __________ |
