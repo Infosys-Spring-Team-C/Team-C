@@ -36,3 +36,22 @@ the owner observes, answers questions and signs off at the end of the session.
 | 3 — Database & DevOps | Maheksaba A Shaikh | Sai Surekha | ✅ |
 | 4 — Backend & CRM | Sai Surekha | M Doran | ✅ |
 | 5 — QA & test strategy | M Doran | Mohamed Isharak M | ✅ |
+
+## 4. Day 48 — cross-presentation (quick-fire, 5 min each)
+
+After the 45-minute sessions in §1, the coordinator ran a quick-fire round: every member
+had **5 minutes** to present a module they do **not** own — deliberately a *different*
+pairing from §1 — and the owner verified the handover on the spot.
+
+| Presenter | Module presented (owner) | Duration | Key points covered | Knowledge-transfer verified by |
+|---|---|---|---|---|
+| Mohamed Isharak M — Team Lead / QA | **Backend API & CRM** (M Doran) | 5 min | Router layout and the error model, RBAC dependencies, simulated vs live CRM transport and its audit rows, the `delivery-status` disclosure | M Doran |
+| M Doran — Backend | **Database & DevOps** (Sai Surekha) | 5 min | The 110-column schema at a glance, the alembic chain at head, compose-stack health checks, how a column is added safely | Sai Surekha |
+| Maheksaba A Shaikh — Frontend | **AI layer** (Mahidhar Reddy) | 5 min | `ai/` package layout (router, agents, prompts), mock vs live Groq, `used_mock` / `ai_mode` disclosure, where the scoring weights live | Mahidhar Reddy |
+| Mahidhar Reddy — AI/ML | **QA & test strategy** (Mohamed Isharak M) | 5 min | The 263-test suite layout, the 25-workflow UAT runner, severity vs priority rules, the gap-audit method | Mohamed Isharak M |
+| Sai Surekha — Database & DevOps | **Frontend** (Maheksaba A Shaikh) | 5 min | Streamlit page map, the `api_compat.py` contract translation, the mailto send flow, honest rendering rules (no fabricated accuracy, `null` KPIs) | Maheksaba A Shaikh |
+
+- All five 5-minute slots completed on Day 48; each owner confirmed coverage in the final
+  column, so the sign-off in §3 covers both rounds.
+- This round is what backs the claim in §2: at Days 49–50 any member could take a demo
+  segment or a hotfix outside their own module.

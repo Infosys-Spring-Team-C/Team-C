@@ -82,3 +82,53 @@ on the Docker staging deployment. **The project is signed off for closure.**
 
 *Signed at the Day-50 final demo. Git authorship on this document records the electronic
 handover; wet signatures are collected on the printed copy.*
+
+## 7. Lessons learned
+
+- **[Process] Live CRM token rotation pain.** Salesforce free-tier tokens last ~2 h, so every
+  live CRM segment needed a token minted minutes before showtime; a `401 INVALID_SESSION_ID`
+  mid-demo looks like an app fault. Token lifetime is now a first-class demo-prep item
+  (runbook note, GAP-07), not a surprise.
+- **[Process] Swarm parallel delivery works — integration is the bottleneck.** Four feature
+  branches plus contributor archives landed in parallel, but nearly all late effort went into
+  reconciling them (BUG-008, BUG-019). Provenance in `CREDITS.md` and one canonical tree are
+  what made the consolidation auditable.
+- **[Process] Honest constraints shape scope.** Holding SRS D-10 (KPI definitions) and D-13
+  (no accuracy metric) even under demo pressure — `null` instead of fabricated numbers,
+  definitions beside every KPI — cost little and protected every gate (BUG-004, BUG-005,
+  BUG-015).
+- **[Testing] Dual-database testing caught drift early.** The generated-workspace check
+  (`render_db_workspace.py --check` + `tests/test_db_workspace.py`) fails the build on any
+  schema drift, and running the suite on both SQLite and PostgreSQL 16 (host vs container,
+  256 vs 257 passed) exposed differences a single-DB run would have hidden.
+- **[Testing] Cross-training de-risked the last two days.** Day-48 cross-presentation
+  ([PRO-04](PRO-04-knowledge-transfer-log.md)) and the Day-49 bug bash
+  ([PRO-07](PRO-07-bug-bash-log.md)) meant any member could run the final regression, a demo
+  segment or defect triage without waiting for the original owner.
+- **[Testing] Security needs a dedicated pass.** The IDOR / missing object-level
+  authorization (BAC-03 SEC-01/SEC-02) was found only in a late endpoint-by-role audit —
+  RBAC tests prove *roles*, not *ownership*. Object-level checks now carry their own test
+  file so the control cannot regress.
+- **[Technical] A provider call inside a request path is a UX liability.**
+  `GET /api/v1/recommendations/{id}` ran a synchronous LLM call (p95 11.5 s) and held a
+  worker for the whole request; timeouts, fallback and caching/async must be designed in
+  before any user-facing latency claim.
+- **[Technical] Honest disclosure beats silent defaults.** The `mailto` hand-off (D-05),
+  `mode: simulated` CRM audit rows, `used_mock=true`, and `null`-instead-of-0 KPIs were cheap
+  to implement and kept every demo from overclaiming.
+
+## 8. Signed closure
+
+Each signatory confirms the state recorded in §1–§6 for their own contribution. Wet
+signatures are collected on the printed copy of this document; git authorship records the
+electronic handover.
+
+| Signatory | Role | Signature | Date |
+|---|---|---|---|
+| Mohamed Isharak M | Team Lead / project lead (QA & backend integration) | ______________ | 15 Dec 2026 |
+| M Doran | Backend Developer | ______________ | 15 Dec 2026 |
+| Maheksaba A Shaikh | Frontend Developer | ______________ | 15 Dec 2026 |
+| Mahidhar Reddy | AI/ML Engineer | ______________ | 15 Dec 2026 |
+| Sai Surekha | Database & DevOps | ______________ | 15 Dec 2026 |
+| Project Guide / Mentor | Infosys Springboard guide | ______________ | 15 Dec 2026 |
+| Evaluator | Viva evaluator ([PRO-08](PRO-08-viva-score-sheet.md)) | ______________ | 15 Dec 2026 |
