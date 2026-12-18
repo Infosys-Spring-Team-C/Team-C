@@ -17,6 +17,19 @@ canonical API, with the outreach and intelligence controls re-applied.
 > offline fallback. Neither engine ships a trained or calibrated model, and the API never presents
 > one as calibrated.
 
+### Documentation map
+
+| Document | Contents |
+|---|---|
+| [`README.md`](README.md) (this file) | Status, architecture, quick start, tests, known limitations |
+| [`docs/api-contract.md`](docs/api-contract.md) | Routes, schemas, auth, error envelopes |
+| [`backend/README.md`](backend/README.md) | Backend internals: routers, services, intelligence layer |
+| [`docs/user-guide.md`](docs/user-guide.md) | End-user guide for the Streamlit app at `127.0.0.1:8501` |
+| [`docs/deployment-guide.md`](docs/deployment-guide.md) | Docker Compose runbook, environment variables, health checks |
+| [`docs/known-issues.md`](docs/known-issues.md) | Consolidated known-issues register (security, reliability, data, docs) |
+| [`docs/qa/README.md`](docs/qa/README.md) | QA pack: plan, cases, matrices, defects, UAT, evidence |
+| [`docs/bac/`](bac/) | Backend audits: gap, performance, security, integration failures |
+
 ---
 
 ## 1. Current status
