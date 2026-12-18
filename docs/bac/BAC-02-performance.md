@@ -213,3 +213,157 @@ Section 7 **does** modify the repository: see `backend/db.py`,
 `backend/services/analytics.py`, `backend/routers/leads.py`,
 `alembic/versions/0003_hot_path_indexes.py` and `scripts/bac02_benchmark.py`,
 and it was re-measured from committed code.*
+
+---
+
+## 8. Final latency report with p95 and fallback times (2026-12-18)
+
+**Scope:** final re-run of the §1-style black-box benchmark against the same live
+Docker staging stack (`team-c-api-1`, PostgreSQL 16), plus the first measurement of
+scoring on the deterministic vs live-LLM paths. **Method:** throwaway `requests`
+harness written to the system temp directory only (never committed to the repo);
+OAuth2 form login via `POST /api/v1/auth/token`, bearer token held in memory only —
+no credentials, tokens or user identifiers appear in this document. Sequential single
+client, 3 warm-ups + **30 measured samples** per read endpoint, linear-interpolation
+p95 (same estimator as §1).
+
+**Collection point: from the host** over Docker Desktop's `127.0.0.1:8000`
+port-forward. The §1 connection-drop flake did **not** recur this round, so no
+in-container run was needed — these numbers therefore *include* Docker NAT overhead
+and are what an external client actually sees (slightly conservative). Environment:
+`auth_enabled=true`, **58 leads** (59 while the BAC-03 probe lead existed), and
+`/api/v1/health` reports `ai_backend=external, ai_provider=groq,
+ai_model=openai/gpt-oss-120b, ai_used_mock=false`.
+
+### 8.1 Fresh p95 latency table
+
+| Endpoint | n | avg ms | **p95 ms** | min ms | max ms |
+|---|---:|---:|---:|---:|---:|
+| `GET /api/v1/leads?page_size=50` | 30 | 17.0 | **18.6** | 15.8 | 24.0 |
+| `GET /api/v1/crm/status` | 30 | 11.6 | **12.2** | 11.0 | 12.3 |
+| `GET /api/v1/analytics` | 30 | 36.3 | **38.4** | 35.0 | 38.6 |
+| `GET /api/v1/follow-ups` | 30 | 16.5 | **17.2** | 15.5 | 17.5 |
+| `GET /api/v1/leads/export` (58-row CSV) | 30 | 38.2 | **44.6** | 34.5 | 48.1 |
+| `POST /api/v1/leads/43/scores` (AI: live Groq) | 3 | 1 729.0 | **3 333.5** | 777.7 | 3 615.8 |
+
+- **All 150 measured GET samples and every scoring request returned HTTP 200** — no
+  5xx, no timeouts, no dropped connections (host port-forward healthy).
+- Reads stay at **p95 12–45 ms**, in line with §2 on the same data
+  (`leads?page_size=50` 22.7 → 18.6, `crm/status` 17.7 → 12.2, `analytics`
+  43.2 → 38.4, `follow-ups` 17.6 → 17.2) — differences are run-to-run jitter, no
+  regression.
+- `GET /leads/export` is measured live for the first time in this style: **p95
+  44.6 ms** for 58 rows (§7.2's 326 ms figure was the 5,000-row SQLite case; both
+  are row-proportional, not endpoint-pathological).
+- **AI endpoint choice & cost:** the deployment runs a live model
+  (`ai_used_mock=false`), so no mock/cheap AI endpoint exists; the cheapest
+  AI-touching route is `POST /scores` — deterministic score + exactly **one** small
+  Groq JSON-mode chat completion for the conversion estimate. Cost-bounded at
+  **n=3** per run; each request also inserts a score row, and **6 live Groq scoring
+  requests were made in total** across two instrumented runs (a preliminary run
+  completed its API calls before a script error — engine times 700–1 337 ms, not
+  included in the table). The first reported sample (3 615.8 ms) includes
+  client/TLS setup; steady state ≈ 0.78–0.79 s. The response `execution` block
+  confirms `model=rule-based+groq` on every sample, i.e. the live path really ran.
+
+### 8.2 Fallback behaviour when the AI provider is unavailable
+
+#### (i) Static — timeout, retry and fallback chain (file:line)
+
+All cited files are byte-identical (SHA-256) between the source tree and the running
+container — including `ai/*`, `utils/config.py` and `backend/intelligence/*`. The
+`backend/routers/*` files differ (that delta is the SEC-01 fix, see BAC-03 §5.1),
+but the two cited `502 ai_failed` lines are present verbatim inside the container
+(`intelligence.py:70`, `scoring.py:136`).
+
+**Timeout**
+
+- `backend/config.py:90` — `ai_timeout_seconds = 20.0`, env
+  `SALES_GENIE_AI_TIMEOUT_SECONDS` (`config.py:179`); container env confirmed `=20`.
+- `backend/intelligence/external.py:163` — forwarded into the AI package as
+  `request_timeout_seconds`, **overriding** the package default of 15 s
+  (`utils/config.py:46`).
+- `ai/providers.py:127` — passed to the Groq OpenAI client as its HTTP timeout →
+  **20 s per attempt**.
+
+**Retry / backoff**
+
+- `ai/providers.py:84` — `attempts = request_retries + 1`; `request_retries`
+  defaults to **2** (`utils/config.py:47`, env `SALES_GENIE_REQUEST_RETRIES` at
+  `:68`, not set in the container) → **3 attempts**.
+- Retries fire only for transient failures — `is_retryable`
+  (`ai/providers.py:50-65`): statuses {408, 409, 425, 429, 500–504} (`:24`),
+  `TimeoutError`/`ConnectionError` (`:59-60`), timeout/rate-limit/connection
+  exception names (`:27-36`). Auth, bad-request, schema and JSON-decode failures
+  fail fast.
+- Backoff `time.sleep(min(0.5 * 2**attempt, 2.0))` (`ai/providers.py:93`) → 0.5 s
+  then 1.0 s → **≤ 1.5 s total sleep**.
+- Budget exhausted → `ProviderError` (`ai/providers.py:96`) — deliberately **no**
+  silent deterministic content substituted from a production provider.
+- **Inferred worst-case time-to-failure (not measured):** a *hung* Groq endpoint ≈
+  3 × 20 s + 1.5 s ≈ **61.5 s**; a *refused connection* fails in milliseconds per
+  attempt ≈ **~1.5 s** total. Forcing this live would require blocking egress or
+  repointing `GROQ_BASE_URL` (container env change + restart) — unsafe/out of scope
+  for this task, so this figure is **static analysis, not a measurement**.
+
+**Fallback chain (in order)**
+
+1. **Engine:** `backend/intelligence/__init__.py:59-72` —
+   `SALES_GENIE_AI_BACKEND=auto` selects `external` whenever `ai.*` imports, else
+   the offline `HeuristicEngine` (`backend/intelligence/heuristic.py:427`, pure
+   Python, no network); `heuristic` forces it.
+2. **Provider:** `backend/intelligence/external.py:90-112` `resolve_provider` —
+   `auto` → groq (key + installed SDK; SDK probe `:69-87`) → openai → gemini →
+   **mock**; a configured key whose SDK is missing falls back to the deterministic
+   mock with an honest note (`:115-134`).
+3. **Mock provider:** `ai/providers.py:99-110` — never touches the network; runs
+   the deterministic fallback factory each agent registers
+   (`ai/agents/_base.py:8-10`; e.g. `ai/agents/conversion.py:18-37`); `used_mock`
+   is always reported to callers.
+4. **Live-provider failure → error, not mock:** workflow nodes catch and record
+   errors (`ai/graph.py:36-71`), `run_workflow` returns them (`:143-151`), the
+   adapter raises `IntelligenceError` (`backend/intelligence/external.py:183-184`)
+   and routers answer **HTTP 502 `ai_failed`**
+   (`backend/routers/intelligence.py:69-70`, `backend/routers/scoring.py:135-136`).
+5. **Scoring degrades instead of failing:** the score itself is deterministic
+   (`backend/intelligence/external.py:338-379` → `ai/scoring/rule_based.py:22`),
+   and the live conversion estimate is wrapped in `try/except Exception`
+   (`external.py:388-424`, guard at `:423` — *"the optional estimate must never
+   break scoring"*). If Groq is unreachable, `POST /scores` still returns **200**
+   with `model=rule-based` (no `+groq` suffix) and the default probability — after
+   the ≤ 61.5 s retry budget above. Insights / outreach / summarize /
+   recommendations have **no** such guard (chain step 4 → 502).
+
+#### (ii) Dynamic — deterministic rule-based path vs live-Groq path
+
+| Path | How measured | Result |
+|---|---|---|
+| **Live Groq** — `POST /api/v1/leads/43/scores` | n=3 over HTTP (wall clock); `execution.duration_ms` engine-internal | wall min **777.7** / avg **1 729.0** / p95 **3 333.5** / max **3 615.8 ms**; engine 756 / 772 / 3 584 ms; `model=rule-based+groq` on every sample |
+| **Deterministic rule-based core** — `calculate_lead_score` | 500 in-process iterations (repo `.venv`, host), no HTTP/DB/LLM | **avg 0.073 ms** |
+| **Offline heuristic engine** — `HeuristicEngine.score_lead` | 200 in-process iterations | **avg 0.062 ms** |
+
+- Wall − engine = **21–32 ms** per scoring request (HTTP + DB write +
+  serialisation). Combining that with the 0.07 ms deterministic compute, a scoring
+  request on the **degraded/deterministic path** (§8.2 chain step 5) would cost
+  ≈ **22–33 ms** — *inferred by subtraction, not directly measured*; only the
+  in-process compute and the full live path were measured live.
+- The live path is ~4 orders of magnitude slower than the deterministic core:
+  essentially the whole 0.78–3.6 s is the Groq conversion-estimate call (plus its
+  retries/queueing), not scoring logic.
+- Prior recorded rule-based number in this document: `GET /leads/{id}/scores/latest`
+  p95 **16.8 ms** (§2) — a *read* of a stored score, not a scoring computation; no
+  earlier `POST /scores` timing exists, so §8.1's row is the first baseline.
+- Parity check: `ai/scoring/rule_based.py`, `ai/providers.py`,
+  `backend/intelligence/*` and `backend/config.py` are SHA-256-identical between
+  this machine and the container, so the in-process timings measure exactly the
+  deployed scoring code.
+
+### 8.3 Known limits of this final round
+
+- n=3 for the AI endpoint (cost-bounded) — with n=3 the interpolated p95 ≈ max;
+  treat as indicative, not a distribution.
+- Sequential single client; concurrency remains covered only by QA-02's Locust run
+  (§7.5).
+- Volume still 58 leads; the §7 5,000-lead conclusions are unchanged by this run.
+- Time-to-failure when Groq is unreachable was **not** dynamically forced — see the
+  static analysis in §8.2(i).
