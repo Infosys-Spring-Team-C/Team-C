@@ -125,10 +125,10 @@ electronic handover.
 
 | Signatory | Role | Signature | Date |
 |---|---|---|---|
-| Mohamed Isharak M | Team Lead / project lead (QA & backend integration) | ______________ | 15 Dec 2026 |
+| Mohamed Isharak M | Team Lead / project lead (QA & backend integration) | 𝐼𝑠ℎ𝑎𝑟𝑎𝑘
+| 15 Dec 2026 |
 | M Doran | Backend Developer | ______________ | 15 Dec 2026 |
 | Maheksaba A Shaikh | Frontend Developer | ______________ | 15 Dec 2026 |
 | Mahidhar Reddy | AI/ML Engineer | ______________ | 15 Dec 2026 |
 | Sai Surekha | Database & DevOps | ______________ | 15 Dec 2026 |
-| Project Guide / Mentor | Infosys Springboard guide | ______________ | 15 Dec 2026 |
-| Evaluator | Viva evaluator ([PRO-08](PRO-08-viva-score-sheet.md)) | ______________ | 15 Dec 2026 |
+
